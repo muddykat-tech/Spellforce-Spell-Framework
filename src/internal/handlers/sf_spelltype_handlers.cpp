@@ -438,7 +438,7 @@ void __thiscall invisibility_handler(SF_CGdSpell *_this, uint16_t spell_index)
 
 void __thiscall stone_handler(SF_CGdSpell *_this, uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x10;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobStone;
 }
 
 void __thiscall aura_handler(SF_CGdSpell *_this, uint16_t spell_index)
@@ -598,14 +598,14 @@ void __thiscall wave_handler(SF_CGdSpell *_this, uint16_t spell_index)
 void __thiscall melt_resistance_handler(SF_CGdSpell *_this,
                                         uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x58;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobMeltResistance;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
 void __thiscall chill_resistance_handler(SF_CGdSpell *_this,
                                          uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x57;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobChillResistance;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
