@@ -11,11 +11,16 @@ int __thiscall slowness_refresh_handler (SF_CGdSpell *_this,
                                          uint16_t spell_index);
 int __thiscall decay_refresh_handler (SF_CGdSpell *_this, uint16_t spell_index);
 int __thiscall inflexibility_refresh_handler (SF_CGdSpell *_this,
-                                              uint16_t spell_index);
+                                               uint16_t spell_index);
 int __thiscall weaken_refresh_handler (SF_CGdSpell *_this,
-                                       uint16_t spell_index);
+                                        uint16_t spell_index);
 int __thiscall quickness_refresh_handler (SF_CGdSpell *_this,
                                           uint16_t spell_index);
+int __thiscall guard_refresh_handler (SF_CGdSpell *_this,
+                                      uint16_t spell_index);
+// DecayArea (17) refresh - recast kills live line-17 instances with per-figure undo
+int __thiscall decay_area_refresh_handler (SF_CGdSpell *_this,
+                                           uint16_t spell_index);
 int __thiscall flexibility_refresh_handler (SF_CGdSpell *_this,
                                             uint16_t spell_index);
 int __thiscall strength_refresh_handler (SF_CGdSpell *_this,

@@ -3,6 +3,8 @@
 
 #include "../registry/sf_mod_registry.h"
 
+#include "sf_spellend_handlers.h"
+#include "sf_spelleffect_handlers.h"
 #include "sf_spellrefresh_handlers.h"
 
 // default case for spells with duration refresh
@@ -79,6 +81,51 @@ int __thiscall decay_refresh_handler(SF_CGdSpell *_this, uint16_t spell_index)
 
             spellAPI.setEffectDone(_this, old_index, 0);
         }
+    }
+
+    // Family displacement - a cast of the single line
+    // (16) sheds the family's area debuff (17) FROM THIS FIGURE. The scan of
+    // the TARGET's spell-job list runs on EVERY call, independently of the
+    // same-line branch above (the CheckCanApply dispatch fires this handler
+    // on the first cast too). Instances are identified by
+    // spell_line (kGdSpellLineDecayArea), not spell_job. Per-figure
+    // DETACH only: undo +(int8_t)params[1] of the area instance's own
+    // spell_data (old generation) strictly AFTER a successful
+    // removeSpellFromList (no attach -> no undo); the shared area job
+    // node is NOT killed (no removeDLLNode/setEffectDone) - other attached
+    // figures keep the debuff, the orphan lives until its self-limiting
+    // expiry sweep finds no attachment. Scanning the target's job
+    // list (not the global active_spell_list, unlike the DecayArea (17)
+    // refresh) means a figure
+    // detached here is not found again - a repeated re-cast gives no second
+    // undo. Caster-neutral: the target's own area debuff is displaced the
+    // same way. The next node is cached before any teardown so the
+    // walk survives unlinking.
+    uint16_t node = figureAPI.getSpellJobStartNode(_this->CGdFigure,
+                                                   target_index);
+    while (node != 0)
+    {
+        uint16_t next_node = toolboxAPI.getNextNode(
+            (uint32_t *)_this->CGdDoubleLinkedList, node);
+        uint16_t area_idx = toolboxAPI.getSpellIndexFromDLL(
+            (uint32_t *)_this->CGdDoubleLinkedList, node);
+        if (_this->active_spell_list[area_idx].spell_line ==
+            (uint16_t)kGdSpellLineDecayArea)
+        {
+            SF_CGdResourceSpell area_spell_data;
+            spellAPI.getResourceSpellData(_this->CGdResource, &area_spell_data,
+                                          _this->active_spell_list[
+                                              area_idx].spell_id);
+            if (toolboxAPI.removeSpellFromList(_this->CGdFigureToolBox,
+                                               target_index, area_idx))
+            {
+                figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR,
+                                                  target_index,
+                                                  (int8_t)area_spell_data
+                                                      .params[1]);
+            }
+        }
+        node = next_node;
     }
     return 1;
 }
@@ -178,6 +225,61 @@ int __thiscall quickness_refresh_handler(SF_CGdSpell *_this,
 
             spellAPI.setEffectDone(_this, old_index, 0);
         }
+    }
+    return 1;
+}
+
+// case 0x36 - "newest instance wins": old instance undone strictly by its
+// xdata marker (0 -> no-op); no spell_data.params[0] fallback on refresh.
+int __thiscall guard_refresh_handler(SF_CGdSpell *_this, uint16_t spell_index)
+{
+    uint16_t spell_line = _this->active_spell_list[spell_index].spell_line;
+    uint16_t target_index =
+        _this->active_spell_list[spell_index].target.entity_index;
+    bool hasSpell = toolboxAPI.hasSpellOnIt(_this->CGdFigureToolBox,
+                                            target_index, spell_line);
+
+    if (hasSpell)
+    {
+        uint16_t old_index =
+            toolboxAPI.getSpellIndexOfType(_this->CGdFigureToolBox, target_index, spell_line, spell_index);
+        if (old_index)
+        {
+            int8_t applied = (int8_t)spellAPI.getXData(_this, old_index, SPELL_STAT_MUL_MODIFIER);
+            if (applied != 0)
+            {
+                figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR, target_index, (int8_t)(-applied));
+                spellAPI.setXData(_this, old_index, SPELL_STAT_MUL_MODIFIER, 0);
+            }
+            spellAPI.removeDLLNode(_this, old_index);
+            spellAPI.setEffectDone(_this, old_index, 0);
+        }
+    }
+    return 1;
+}
+
+// case 0x11 - "newest instance wins" for the area line: instances attach to
+// many figures, so the old-instance scan walks the whole active_spell_list;
+// each old line-17 instance is undone by its OWN spell_data.params[1] via the
+// shared self-limiting sweep, then removed. Always returns 1.
+int __thiscall decay_area_refresh_handler(SF_CGdSpell *_this,
+                                          uint16_t spell_index)
+{
+    for (uint16_t i = 1; i <= _this->max_used; i++)
+    {
+        if (i == spell_index)
+            continue;
+        SF_GdSpell *old_spell = &_this->active_spell_list[i];
+        if ((old_spell->spell_id == 0) ||
+            (old_spell->spell_line != (uint16_t)kGdSpellLineDecayArea))
+            continue;
+
+        SF_CGdResourceSpell old_spell_data;
+        spellAPI.getResourceSpellData(_this->CGdResource, &old_spell_data, old_spell->spell_id);
+        decay_area_sweep_attached_figures(_this->CGdFigureToolBox, _this->CGdFigure, i,
+                                         (int8_t)old_spell_data.params[1]);
+        spellAPI.removeDLLNode(_this, i);
+        spellAPI.setEffectDone(_this, i, 0);
     }
     return 1;
 }

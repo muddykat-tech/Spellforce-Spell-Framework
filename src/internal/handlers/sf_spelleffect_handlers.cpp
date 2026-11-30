@@ -50,7 +50,6 @@ handler_ptr effect_darkness_area_handler;
 handler_ptr effect_death_handler;
 handler_ptr effect_death_grasp_handler;
 handler_ptr effect_decay_handler;
-handler_ptr effect_decay2_handler;
 handler_ptr effect_demoralization_handler;
 handler_ptr effect_detect_magic_handler;
 handler_ptr effect_detect_metal_handler;
@@ -86,12 +85,10 @@ handler_ptr effect_fire_resistance_handler;
 handler_ptr effect_fireshield1_handler;
 handler_ptr effect_fireshield2_handler;
 handler_ptr effect_flexibility_handler;
-handler_ptr effect_flexibility_area_handler;
 handler_ptr effect_fog_handler;
 handler_ptr effect_forget_handler;
 handler_ptr effect_freeze_handler;
 handler_ptr effect_freeze_area_handler;
-handler_ptr effect_guard_handler;
 handler_ptr effect_hallow_handler;
 handler_ptr effect_healing_handler;
 handler_ptr effect_healing_area_handler;
@@ -110,7 +107,6 @@ handler_ptr effect_icestrike2_handler;
 handler_ptr effect_illuminate_handler;
 handler_ptr effect_inability_handler;
 handler_ptr effect_inflexibility_handler;
-handler_ptr effect_inflexibility_area_handler;
 handler_ptr effect_invisibility_handler;
 handler_ptr effect_invulnerability_handler;
 handler_ptr effect_lifetap_handler;
@@ -128,11 +124,9 @@ handler_ptr effect_pain_area_handler;
 handler_ptr effect_tower_pain_handler;
 handler_ptr effect_pestilence_handler;
 handler_ptr effect_petrify_handler;
-handler_ptr effect_plague_area_handler;
 handler_ptr effect_poison_handler;
 handler_ptr effect_cloak_of_nor_handler;
 handler_ptr effect_quickness_handler;
-handler_ptr effect_quickness_area_handler;
 handler_ptr effect_rain_of_fire_handler;
 handler_ptr effect_raise_dead_handler;
 handler_ptr effect_regenerate_handler;
@@ -152,13 +146,11 @@ handler_ptr effect_shock_handler;
 handler_ptr effect_shockwave_handler;
 handler_ptr effect_slow_fighting_handler;
 handler_ptr effect_slowness_handler;
-handler_ptr effect_slowness_area_handler;
 handler_ptr effect_spark_handler;
 handler_ptr effect_stone_handler;
 handler_ptr effect_rain_of_stone_handler;
 handler_ptr effect_tower_stone_handler;
 handler_ptr effect_strength_handler;
-handler_ptr effect_strength_area_handler;
 handler_ptr effect_suffocation_handler;
 handler_ptr effect_suicide_death_handler;
 handler_ptr effect_suicide_heal_handler;
@@ -428,7 +420,7 @@ static bool aura_attach_first_tick(SF_CGdSpell *_this, uint16_t spell_index, uin
  * effect referenced by EFFECT_EFFECT_INDEX and reset that xdata slot to 0.
  *
  * Not static: core call-sites live in two translation units
- * (sf_spelleffect_handlers.cpp and sf_spellend_handlers.cpp) —
+ * (sf_spelleffect_handlers.cpp and sf_spellend_handlers.cpp) --
  * same criterion as the spell-end helper in sf_wrappers.c.
  */
 void aura_detach(SF_CGdSpell *_this, uint16_t spell_index, uint16_t source_index)
@@ -1170,6 +1162,328 @@ void __thiscall effect_assistance(SF_CGdSpell *_this, uint16_t spell_index)
     return;
 }
 
+// Guard (54, job 0x2f) - C reimplementation, whole-function. Deviation from
+// vanilla: apply-run gates on checkCanApply first (old instance killed via the
+// refresh handler). Bonus follows the white-buff template (charisma scaling,
+// hooked clamp_stat_bonus delta semantics). xdata
+// stores the applied delta, so expiry/refresh/end undo exactly that value.
+extern int32_t __thiscall clamp_stat_bonus(SF_CGdSpell *_this, int32_t current,
+                                           int32_t required);
+
+void __thiscall effect_guard(SF_CGdSpell *_this, uint16_t spell_index)
+{
+    SF_GdSpell *spell = &_this->active_spell_list[spell_index];
+    uint16_t target_index = spell->target.entity_index;
+
+    if ((spell->target.entity_type == 1) && (target_index != 0) &&
+        (_this->CGdFigure->figures[target_index].owner != (uint16_t)(-1)) &&
+        ((_this->CGdFigure->figures[target_index].flags & (IS_DEAD | RESESRVED_ONLY)) == 0))
+    {
+        uint32_t tick = spellAPI.addToXData(_this, spell_index, SPELL_TICK_COUNT_AUX, 1);
+        if (tick == 1)
+        {
+            // apply-run: refresh-awareness gate before anything is applied
+            if (!spellAPI.checkCanApply(_this, spell_index))
+            {
+                // refused -> terminate the instance without stat/visual
+                spellAPI.setEffectDone(_this, spell_index, 0);
+                return;
+            }
+            SF_CGdResourceSpell spell_data;
+            spellAPI.getResourceSpellData(_this->CGdResource, &spell_data, spell->spell_id);
+            uint32_t tick_count = (spell_data.params[1] * 10) / 1000;
+            // charisma scaling; the hooked clamp turns the request into the
+            // delta actually applied.
+            uint16_t source_index = spell->source.entity_index;
+            uint32_t cha =
+                figureAPI.getCurrentStat(_this->CGdFigure, source_index, CHARISMA);
+            int32_t scaled = (int32_t)(((cha & 0xffff) + 15) *
+                                       (int32_t)spell_data.params[0] * 2) /
+                             100;
+            int32_t current =
+                (int32_t)_this->CGdFigure->figures[target_index].armor.bonus_multiplier;
+            int8_t bonus = (int8_t)clamp_stat_bonus(_this, current, scaled);
+            spell->to_do_count = tick_count;
+            spellAPI.addSpellHitEffect(_this, spell_index, target_index, tick_count);
+            figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR, target_index, bonus);
+            // applied marker: expiry/refresh/end undo by this value
+            spellAPI.setXData(_this, spell_index, SPELL_STAT_MUL_MODIFIER, bonus);
+            return;
+        }
+        // expiry-run: remove exactly the saved bonus, then reset the marker
+        int8_t bonus = (int8_t)spellAPI.getXData(_this, spell_index, SPELL_STAT_MUL_MODIFIER);
+        figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR, target_index, (int8_t)(-bonus));
+        spellAPI.setXData(_this, spell_index, SPELL_STAT_MUL_MODIFIER, 0);
+    }
+    spellAPI.setEffectDone(_this, spell_index, 0);
+}
+
+/* Mass-applicator core shared by the two area family jobs. One sweep over
+ * the figures inside params[0] around the cast position; on every gated
+ * figure (owner, alive, targetable) it starts the single-target pair spell
+ * params[1] via addSpellToFigure, with the AoE caster as the source - the
+ * spawned instance then runs its own effect path (stats, charisma scaling,
+ * resist roll, aggro, refresh, end). Figures whose spell slots are exhausted
+ * (addSpellToFigure == 0) are skipped with a log; the sweep continues. The
+ * job holds no per-figure state and terminates itself with Done; no area
+ * visual is attached (per-figure hit/resisted visuals belong to the spawned
+ * singles). */
+static void aoe_mass_applicator(SF_CGdSpell *_this, uint16_t spell_index)
+{
+    SF_GdSpell *spell = &_this->active_spell_list[spell_index];
+
+    if ((spell->target.entity_type != 4) && (spell->target.entity_type != 5))
+    {
+        spellAPI.setEffectDone(_this, spell_index, 0);
+        return;
+    }
+
+    SF_CGdResourceSpell spell_data;
+    spellAPI.getResourceSpellData(_this->CGdResource, &spell_data, spell->spell_id);
+    uint16_t subspell_id = (uint16_t)spell_data.params[1];
+    if (subspell_id == 0)
+    {
+        char message[256];
+        sprintf(message,
+                "aoe applicator: spell [%d] has no pair subspell (params[1] == 0)",
+                spell->spell_id);
+        log_warning(message);
+        spellAPI.setEffectDone(_this, spell_index, 0);
+        return;
+    }
+
+    uint16_t source_index = spell->source.entity_index;
+    SF_Coord center = spell->target.position;
+    CGdFigureIterator iter;
+    iteratorAPI.setupFigureIterator(&iter, _this);
+    iteratorAPI.iteratorSetArea(&iter, &center, spell_data.params[0]);
+    uint16_t next_figure = iteratorAPI.getNextFigure(&iter);
+    while (next_figure != 0)
+    {
+        if ((_this->CGdFigure->figures[next_figure].owner != (uint16_t)(-1)) &&
+            ((_this->CGdFigure->figures[next_figure].flags &
+              (IS_DEAD | RESESRVED_ONLY)) == 0) &&
+            (toolboxAPI.isTargetable(_this->CGdFigureToolBox, next_figure)))
+        {
+            uint16_t spell_slot = spellAPI.addSpellToFigure(
+                _this, subspell_id, source_index, next_figure);
+            if (spell_slot == 0)
+            {
+                char message[256];
+                sprintf(message,
+                        "aoe applicator: figure [%d] has no free spell slot, "
+                        "skipped",
+                        next_figure);
+                log_warning(message);
+            }
+        }
+        next_figure = iteratorAPI.getNextFigure(&iter);
+    }
+    iteratorAPI.disposeFigureIterator(&iter);
+    spellAPI.setEffectDone(_this, spell_index, 0);
+}
+
+// Debuff family job (0x21): SlownessArea (37), InflexibilityArea (38) and
+// PlagueArea (40) start their single-target pair from params[1] on every
+// gated figure in the radius, then the job terminates itself.
+void __thiscall aoe_debuff_effect_handler(SF_CGdSpell *_this,
+                                          uint16_t spell_index)
+{
+    aoe_mass_applicator(_this, spell_index);
+}
+
+// Buff family job (0x29): QuicknessArea (49), FlexibilityArea (51) and
+// StrengthenArea (53) share the debuff job's mass-applicator contract.
+void __thiscall aoe_buff_effect_handler(SF_CGdSpell *_this,
+                                        uint16_t spell_index)
+{
+    aoe_mass_applicator(_this, spell_index);
+}
+
+/**
+ * decay_area_sweep_attached_figures - undo a DecayArea (17) instance's AC
+ * debuff on every figure still carrying it.
+ * @toolbox: figure toolbox whose attachment lists are swept
+ * @figures: figure table; the sweep bound is figures->max_used
+ * @spell_index: instance whose attachment node is removed
+ * @bonus: debuff magnitude to revert (positive ARMOR delta)
+ *
+ * Full vanilla-expiry sweep: each figure is gated like
+ * vanilla BEFORE the removal - owner != 0xffff, flags&10 == 0
+ * (IS_DEAD|RESESRVED_ONLY), GetSpellJobStartNode != 0 - then a successful removeSpellFromList ->
+ * +bonus ARMOR; figures whose attachment is already gone are untouched
+ * (idempotent). A figure failing a gate keeps its attachment node:
+ * the vanilla figure-cleanup owns it. Shared by the expiry run,
+ * the recast kill (refresh) and the force-end teardown (end).
+ */
+void decay_area_sweep_attached_figures(SF_CGdFigureToolbox *toolbox,
+                                       SF_CGdFigure *figures,
+                                       uint16_t spell_index, int8_t bonus)
+{
+    for (uint16_t figure = 1; figure <= figures->max_used; figure++)
+    {
+        // Vanilla: gate each figure BEFORE the removal -
+        // unowned, dead/reserved or nodeless figures are skipped: their
+        // attachment node stays (vanilla figure-cleanup) and the debuff is
+        // not rolled back.
+        if ((figures->figures[figure].owner == (uint16_t)(-1)) ||
+            ((figures->figures[figure].flags & (IS_DEAD | RESESRVED_ONLY)) !=
+             0) ||
+            (figureAPI.getSpellJobStartNode(figures, figure) == 0))
+            continue;
+        if (toolboxAPI.removeSpellFromList(toolbox, figure, spell_index))
+        {
+            figureAPI.addBonusMultToStatistic(figures, ARMOR, figure, bonus);
+        }
+    }
+}
+
+// DecayArea (17, job 0x15) - C reimplementation, whole-function.
+// Differences from vanilla effect_decay2:
+// - the apply-run dispatches checkCanApply first (the refresh handler
+//   kills live line-17 instances with per-figure undo, so a re-cast no
+//   longer stacks area instances).
+// Everything else is vanilla 1:1: the expiry sweep reproduces the vanilla
+// per-figure gates owner/flags/job node.
+// Vanilla behaviour kept: zone visual on the apply-run,
+// double aggro on resisted figures, resisted -> resisted visual
+// only, hit: visual + -(int8_t)params[1] ARMOR +
+// attachSpellToFigure, to_do_count = params[2]*10/1000;
+// params[0]=radius, params[1]=AC debuff, params[2]=duration ms; expiry
+// self-limiting sweep, then Done.
+void __thiscall effect_decay_area(SF_CGdSpell *_this, uint16_t spell_index)
+{
+    SF_GdSpell *spell = &_this->active_spell_list[spell_index];
+    uint16_t source_index = spell->source.entity_index;
+
+    // Vanilla gates on the TARGET entity type - a
+    // point-targeted area spell (entity_type 4, or 5 on gamedata
+    // TargetType=5 area lines). The source is not gated (aggro/resist only).
+    if (spell->target.entity_type == 4 || spell->target.entity_type == 5)
+    {
+        SF_CGdResourceSpell spell_data;
+        spellAPI.getResourceSpellData(_this->CGdResource, &spell_data, spell->spell_id);
+        uint32_t tick = spellAPI.addToXData(_this, spell_index,
+                                            SPELL_TICK_COUNT_AUX, 1);
+        if (tick == 1)
+        {
+            // apply-run: refresh-awareness gate before anything is applied
+            // (refused -> terminate the instance without stat/visual)
+            if (!spellAPI.checkCanApply(_this, spell_index))
+            {
+                spellAPI.setEffectDone(_this, spell_index, 0);
+                return;
+            }
+            // The area center is the cast point
+            // (spell->target.position), not the caster's
+            // position - the iterator rectangle is built around the target.
+            SF_Coord center = spell->target.position;
+            // Vanilla spawns the zone visual on the
+            // apply-run - kGdEffectSpellHitTarget centered on the cast point
+            // (entity_type 4, index 0) for 0x19 ticks, rectangle for the
+            // params[0] radius (framework precedent: effect_detect_metal).
+            SF_Rectangle zone_rect;
+            spellAPI.getTargetsRectangle(_this, &zone_rect, spell_index, spell_data.params[0], &center);
+            SF_CGdTargetData zone_target;
+            zone_target.entity_type = 4;
+            zone_target.entity_index = 0;
+            zone_target.position = center;
+            spellAPI.addSpellVisualEffect(_this, spell_index, kGdEffectSpellHitTarget, &zone_target, 0x19, &zone_rect);
+            uint16_t tick_count = (spell_data.params[2] * 10) / 1000;
+            spell->to_do_count = tick_count;
+            CGdFigureIterator iter;
+            iteratorAPI.setupFigureIterator(&iter, _this);
+            iteratorAPI.iteratorSetArea(&iter, &center, spell_data.params[0]);
+            uint16_t next_figure = iteratorAPI.getNextFigure(&iter);
+            while (next_figure != 0)
+            {
+                if ((_this->CGdFigure->figures[next_figure].owner !=
+                     (uint16_t)(-1)) &&
+                    ((_this->CGdFigure->figures[next_figure].flags &
+                      (IS_DEAD | RESESRVED_ONLY)) == 0) &&
+                    (toolboxAPI.isTargetable(_this->CGdFigureToolBox, next_figure)))
+                {
+                    spellAPI.figureAggro(_this, spell_index, next_figure);
+                    uint16_t roll = spellAPI.getRandom(_this->OpaqueClass, 100);
+                    uint32_t chance = spellAPI.getChanceToResistSpell(_this->CGdAutoClass34, source_index, next_figure,
+                                                                     spell_index);
+                    // Vanilla compares strictly -
+                    // hit only when chance < roll, the tie (roll == chance) is
+                    // resisted.
+                    if (roll <= chance)
+                    {
+                        // Vanilla quirk kept 1:1 -
+                        // a resisted figure is aggro'd a SECOND time here; the
+                        // first aggro above covers every gated figure.
+                        spellAPI.figureAggro(_this, spell_index, next_figure);
+                        spellAPI.addSpellResistedEffect(_this, spell_index, next_figure, tick_count);
+                    }
+                    else
+                    {
+                        spellAPI.addSpellHitEffect(_this, spell_index, next_figure, tick_count);
+                        figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR, next_figure,
+                                                          (int8_t)(-(int8_t)spell_data.params[1]));
+                        toolboxAPI.attachSpellToFigure(_this->CGdFigureToolBox, next_figure, spell_index);
+
+                        // The hit figure sheds any
+                        // single Decay (16) instance - a single belongs to
+                        // this figure alone, so the kill is FULL: undo
+                        // +(int8_t)params[2] of the single's own spell_data
+                        // (decay_refresh_handler/decay1_end precedent)
+                        // strictly AFTER a successful removeSpellFromList
+                        // (no attach -> the instance is not on this figure ->
+                        // skip without undo), then removeDLLNode +
+                        // setEffectDone. Identified by spell_line
+                        // (kGdSpellLineDecay), not spell_job. Live in
+                        // the HIT branch only: resisted figures keep their
+                        // singles (resisted = not struck). Caster-
+                        // neutral - the figure's own single is displaced the
+                        // same way. The next node is cached before any
+                        // teardown so the walk survives unlinking.
+                        uint16_t node = figureAPI.getSpellJobStartNode(
+                            _this->CGdFigure, next_figure);
+                        while (node != 0)
+                        {
+                            uint16_t next_node = toolboxAPI.getNextNode(
+                                (uint32_t *)_this->CGdDoubleLinkedList, node);
+                            uint16_t single_idx = toolboxAPI.getSpellIndexFromDLL(
+                                (uint32_t *)_this->CGdDoubleLinkedList, node);
+                            if (_this->active_spell_list[single_idx]
+                                    .spell_line == (uint16_t)kGdSpellLineDecay)
+                            {
+                                SF_CGdResourceSpell single_spell_data;
+                                spellAPI.getResourceSpellData(
+                                    _this->CGdResource, &single_spell_data,
+                                    _this->active_spell_list[single_idx]
+                                        .spell_id);
+                                if (toolboxAPI.removeSpellFromList(
+                                        _this->CGdFigureToolBox, next_figure,
+                                        single_idx))
+                                {
+                                    figureAPI.addBonusMultToStatistic(
+                                        _this->CGdFigure, ARMOR, next_figure,
+                                        (int8_t)single_spell_data.params[2]);
+                                    spellAPI.removeDLLNode(_this, single_idx);
+                                    spellAPI.setEffectDone(_this, single_idx, 0);
+                                }
+                            }
+                            node = next_node;
+                        }
+                    }
+                }
+                next_figure = iteratorAPI.getNextFigure(&iter);
+            }
+            iteratorAPI.disposeFigureIterator(&iter);
+            return;
+        }
+        // expiry-run sweep: vanilla per-figure gates + self-limiting via
+        // removal success (gates in the sweep helper)
+        decay_area_sweep_attached_figures(_this->CGdFigureToolBox, _this->CGdFigure, spell_index,
+                                         (int8_t)spell_data.params[1]);
+    }
+    spellAPI.setEffectDone(_this, spell_index, 0);
+}
+
 /**
  * Initializes all the vanilla effect handlers with their respective addresses.
  *
@@ -1226,7 +1540,8 @@ void initialize_vanilla_effect_handler_hooks()
     effect_death_handler = (handler_ptr)(ASI::AddrOf(0x333db0));
     effect_death_grasp_handler = (handler_ptr)(ASI::AddrOf(0x333fc0));
     effect_decay_handler = (handler_ptr)(ASI::AddrOf(0x334150));
-    effect_decay2_handler = (handler_ptr)(ASI::AddrOf(0x334390));
+    // Vanilla effect_decay2 (VA 0x734390) pointer removed; job 0x15
+    // is served by effect_decay_area (see registry 0x15).
     effect_demoralization_handler = (handler_ptr)(ASI::AddrOf(0x334760));
     effect_detect_magic_handler = (handler_ptr)(ASI::AddrOf(0x334a20));
     effect_detect_metal_handler = effect_detect_metal;//(handler_ptr)(ASI::AddrOf(0x334cb0));
@@ -1262,12 +1577,10 @@ void initialize_vanilla_effect_handler_hooks()
     effect_fireshield1_handler = (handler_ptr)(ASI::AddrOf(0x33a610));
     effect_fireshield2_handler = (handler_ptr)(ASI::AddrOf(0x33a7b0));
     effect_flexibility_handler = (handler_ptr)(ASI::AddrOf(0x33a970));
-    effect_flexibility_area_handler = (handler_ptr)(ASI::AddrOf(0x33abc0));
     effect_fog_handler = (handler_ptr)(ASI::AddrOf(0x33aef0));
     effect_forget_handler = (handler_ptr)(ASI::AddrOf(0x33b240));
     effect_freeze_handler = (handler_ptr)(ASI::AddrOf(0x33b4b0));
     effect_freeze_area_handler = (handler_ptr)(ASI::AddrOf(0x33b740));
-    effect_guard_handler = (handler_ptr)(ASI::AddrOf(0x33bad0));
     effect_hallow_handler = (handler_ptr)(ASI::AddrOf(0x33bc60));
     effect_healing_handler = (handler_ptr)(ASI::AddrOf(0x33c070));
     effect_healing_area_handler = (handler_ptr)(ASI::AddrOf(0x33c250));
@@ -1286,7 +1599,6 @@ void initialize_vanilla_effect_handler_hooks()
     effect_illuminate_handler = (handler_ptr)(ASI::AddrOf(0x33ea50));
     effect_inability_handler = (handler_ptr)(ASI::AddrOf(0x33ed50));
     effect_inflexibility_handler = (handler_ptr)(ASI::AddrOf(0x33ef50));
-    effect_inflexibility_area_handler = (handler_ptr)(ASI::AddrOf(0x33f150));
     effect_invisibility_handler = (handler_ptr)(ASI::AddrOf(0x33f530));
     effect_invulnerability_handler = (handler_ptr)(ASI::AddrOf(0x33f7d0));
     effect_lifetap_handler = (handler_ptr)(ASI::AddrOf(0x33f990));
@@ -1304,11 +1616,9 @@ void initialize_vanilla_effect_handler_hooks()
     effect_tower_pain_handler = (handler_ptr)(ASI::AddrOf(0x341e90));
     effect_pestilence_handler = (handler_ptr)(ASI::AddrOf(0x342060));
     effect_petrify_handler = (handler_ptr)(ASI::AddrOf(0x342440));
-    effect_plague_area_handler = (handler_ptr)(ASI::AddrOf(0x342700));
     effect_poison_handler = (handler_ptr)(ASI::AddrOf(0x342be0));
     effect_cloak_of_nor_handler = (handler_ptr)(ASI::AddrOf(0x343020));
     effect_quickness_handler = (handler_ptr)(ASI::AddrOf(0x3431b0));
-    effect_quickness_area_handler = (handler_ptr)(ASI::AddrOf(0x343400));
     effect_rain_of_fire_handler = (handler_ptr)(ASI::AddrOf(0x343730));
     effect_raise_dead_handler = (handler_ptr)(ASI::AddrOf(0x343ac0));
     effect_regenerate_handler = (handler_ptr)(ASI::AddrOf(0x343f60));
@@ -1328,13 +1638,11 @@ void initialize_vanilla_effect_handler_hooks()
     effect_shockwave_handler = (handler_ptr)(ASI::AddrOf(0x347580));
     effect_slow_fighting_handler = (handler_ptr)(ASI::AddrOf(0x347980));
     effect_slowness_handler = (handler_ptr)(ASI::AddrOf(0x347b80));
-    effect_slowness_area_handler = (handler_ptr)(ASI::AddrOf(0x347dd0));
     effect_spark_handler = (handler_ptr)(ASI::AddrOf(0x3481a0));
     effect_stone_handler = (handler_ptr)(ASI::AddrOf(0x348530));
     effect_rain_of_stone_handler = (handler_ptr)(ASI::AddrOf(0x348640));
     effect_tower_stone_handler = (handler_ptr)(ASI::AddrOf(0x3489d0));
     effect_strength_handler = (handler_ptr)(ASI::AddrOf(0x348db0));
-    effect_strength_area_handler = (handler_ptr)(ASI::AddrOf(0x349000));
     effect_suffocation_handler = (handler_ptr)(ASI::AddrOf(0x349330));
     effect_suicide_death_handler = (handler_ptr)(ASI::AddrOf(0x349570));
     effect_suicide_heal_handler = (handler_ptr)(ASI::AddrOf(0x3497a0));

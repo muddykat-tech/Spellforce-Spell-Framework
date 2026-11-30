@@ -50,6 +50,7 @@ void register_vanilla_spell_end_handlers()
     registerSpellEndHandler(0x22, &inflexibility_end_handler);
     registerSpellEndHandler(0x23, &weaken_end_handler);
     registerSpellEndHandler(0x30, &quickness_end_handler);
+    registerSpellEndHandler(0x36, &guard_end_handler); // Guard (54)
     registerSpellEndHandler(0x32, &flexibility_end_handler);
     registerSpellEndHandler(0x34, &strength_end_handler);
     registerSpellEndHandler(0x40, &brilliance_end_handler);
@@ -104,14 +105,13 @@ void register_vanilla_spell_end_handlers()
     registerSpellEndHandler(0x56, &common_handler_job_battle_check2);
 
     // Goto section in switch
-    registerSpellEndHandler(kGdSpellLineDecayArea, &common_handler_done);
-    registerSpellEndHandler(kGdSpellLineSlownessArea, &common_handler_done);
-    registerSpellEndHandler(kGdSpellLineInflexibilityArea, &common_handler_done);
+    // DecayArea (17) (was common_handler_done: vanilla AOE-group leak)
+    registerSpellEndHandler(kGdSpellLineDecayArea, &decay_area_end_handler);
+    // Area lines 37/38/40/49/51/53 are not stamped on figures anymore
+    // (mass-applicator jobs spawn the single-target pair instead); with no
+    // registration an empty job falls back to default_end_handler
+    // (removeDLLNode + Done(0)), which is harmless.
     registerSpellEndHandler(kGdSpellLineWeakenArea, &common_handler_done);
-    registerSpellEndHandler(kGdSpellLinePlagueArea, &common_handler_done);
-    registerSpellEndHandler(kGdSpellLineQuicknessArea, &common_handler_done);
-    registerSpellEndHandler(kGdSpellLineFlexibilityArea, &common_handler_done);
-    registerSpellEndHandler(kGdSpellLineStrengthenArea, &common_handler_done);
     registerSpellEndHandler(kGdSpellLineRainOfFire, &common_handler_done);
     registerSpellEndHandler(kGdSpellLineBlizzard, &common_handler_done);
     registerSpellEndHandler(kGdSpellLineAcidCloud, &common_handler_done);

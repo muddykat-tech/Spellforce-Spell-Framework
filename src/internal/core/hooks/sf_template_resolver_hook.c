@@ -33,8 +33,8 @@
  * convention. */
 
 /* 0-arg global getters: they read the CGdMain holder global only (dec:
- * GetCGdBuilding/GetCGdFigure/getCGdObject/getGdEffectPtr/FUN_007b1770),
- * ecx and any caller-pushed stack args are left untouched - __cdecl. */
+* GetCGdBuilding/GetCGdFigure/getCGdObject/getGdEffectPtr/FUN_007b1770),
+* ecx and any caller-pushed stack args are left untouched - __cdecl. */
 typedef void *(__cdecl *rtfx_get_ptr)(void);
 
 static rtfx_get_ptr rtfx_get_cgdbuilding;    /* VA 0x7B0FD0 */
@@ -408,8 +408,7 @@ void *__thiscall sf_template_resolver(void *lib, SF_ResolverKey *key, void *stri
                         ++s_override_log_count;
                         if (s_override_log_count <= 30u) /* cap 30 */
                         {
-                            log_info("[rtfx] per-unit udid=%u line=%u", (unsigned)udid,
-                                     (unsigned)udid);
+                            log_debug(DEBUG_HIGH,"[rtfx] per-unit udid=%u line=%u", (unsigned)udid, (unsigned)udid);
                         }
                     }
                     else
@@ -438,7 +437,7 @@ void *__thiscall sf_template_resolver(void *lib, SF_ResolverKey *key, void *stri
         case 5:   /* 0x7E0EE4 via the table: esi stays 0 from the prologue */
         default:  /* cat ∉ [1..6] @0x7E0AC9 ja 0x7e0ee4 */
             break;
-        }
+    }
 
     /* ---- tail 0x7E0EE4..0x7E0FA5, strict semantics ---- */
     /* Step 1: exact find in subtree lib + cat*8 (subtree read from the key
@@ -545,7 +544,7 @@ void initialize_template_resolver_hooks(void)
     if (!precheck_ok)
     {
         /* R-70: explicit refusal, the hook stays inactive. */
-        log_info("[rtfx] install FAILED precheck/readback mismatch");
+        log_debug(DEBUG_HIGH,"[rtfx] install FAILED precheck/readback mismatch");
         return;
     }
     uint8_t saved[5];
@@ -570,9 +569,9 @@ void initialize_template_resolver_hooks(void)
             *(uint8_t *)(entry + i) = saved[i];
         }
         ASI::EndRewrite(entry_mreg);
-        log_info("[rtfx] install FAILED precheck/readback mismatch");
+        log_debug(DEBUG_HIGH,"[rtfx] install FAILED precheck/readback mismatch");
         return;
     }
-    log_info("[rtfx] install template-resolver whole-function at 7E0AA0 readback=%s",
-             (readback == (int)(&sf_template_resolver)) ? "OK" : "MISMATCH");
+    log_debug(DEBUG_HIGH,"[rtfx] install template-resolver whole-function at 7E0AA0 readback=%s",
+              (readback == (int)(&sf_template_resolver)) ? "OK" : "MISMATCH");
 }

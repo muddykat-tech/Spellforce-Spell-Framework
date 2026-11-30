@@ -76,6 +76,8 @@ void register_vanilla_spell_refresh_handlers()
     registerSpellRefreshHandler(0x22, &inflexibility_refresh_handler);
     registerSpellRefreshHandler(0x23, &weaken_refresh_handler);
     registerSpellRefreshHandler(0x30, &quickness_refresh_handler);
+    registerSpellRefreshHandler(0x36, &guard_refresh_handler); // Guard (54)
+    registerSpellRefreshHandler(0x11, &decay_area_refresh_handler); // DecayArea (17)
     registerSpellRefreshHandler(0x32, &flexibility_refresh_handler);
     registerSpellRefreshHandler(0x34, &strength_refresh_handler);
     registerSpellRefreshHandler(0x40, &brilliance_refresh_handler);

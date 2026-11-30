@@ -49,10 +49,10 @@ typedef void *(__cdecl *tolua_getusertype_ptr)(void *L, int index, void *def);
 typedef void (__cdecl *tolua_pushnumber_ptr)(void *L, double value);
 typedef void (__cdecl *tolua_error_ptr)(void *L, const char *message);
 typedef uint16_t (__thiscall *CGdBuildingToolBox_AddBuilding_ptr)(void *_this, uint32_t position,
-                                                                   uint32_t angle, uint32_t owner,
-                                                                   uint32_t building_type, uint32_t arg6,
-                                                                   uint32_t arg7, uint32_t arg8,
-                                                                   uint32_t arg9);
+                                                                  uint32_t angle, uint32_t owner,
+                                                                  uint32_t building_type, uint32_t arg6,
+                                                                  uint32_t arg7, uint32_t arg8,
+                                                                  uint32_t arg9);
 
 static tolua_tag_ptr tolua_tag;
 static tolua_istype_ptr tolua_istype;
@@ -1028,17 +1028,21 @@ void prepareSpellString(AutoClass101 *_this, SF_String *out_string, uint16_t spe
     uiAPI.SFStringFromWchar(&newline, L'\n', 1);
 
     spellAPI.getResourceSpellData(_this->CGdResource, &spell_data, spell_id);
-    if ((GetResourceSpellLine(_this->CGdResource, spell_data.spell_line_id,
-                              &spell_line_data) != 0) && (spell_line_data.description_id != 0))
+    if (GetResourceSpellLine(_this->CGdResource, spell_data.spell_line_id, &spell_line_data) != 0)
     {
-        GetTextById(_this->UiDbProxy, spell_line_data.text_id, &desc_str1);
-        GetColoredText(&desc_str1, 278);
-        uiAPI.SFStringConcat(&spell_string, &desc_str1);
-        uiAPI.SFStringConcat(&spell_string, &newline);
-
-        GetDescriptionText(_this->UiDbProxy, spell_line_data.description_id, &desc_str2);
-        ExpandSpellDescription(_this,&full_desc, &desc_str2, &spell_data);
-        uiAPI.SFStringConcat(&spell_string, &full_desc);
+        if (spell_line_data.text_id != 0)
+        {
+            GetTextById(_this->UiDbProxy, spell_line_data.text_id, &desc_str1);
+            GetColoredText(&desc_str1, 278);
+            uiAPI.SFStringConcat(&spell_string, &desc_str1);
+            uiAPI.SFStringConcat(&spell_string, &newline);
+        }
+        if (spell_line_data.description_id != 0)
+        {
+            GetDescriptionText(_this->UiDbProxy, spell_line_data.description_id, &desc_str2);
+            ExpandSpellDescription(_this,&full_desc, &desc_str2, &spell_data);
+            uiAPI.SFStringConcat(&spell_string, &full_desc);
+        }
     }
     if (spell_string.str_length > 1)
     {

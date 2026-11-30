@@ -129,6 +129,7 @@ void initialize_data_hooks()
     DEFINE_FUNCTION(figure, onStartJob, 0x2e2180);
     DEFINE_FUNCTION(figure, setJob, 0x2dee90);
     DEFINE_FUNCTION(figure, setFigureWalkPos, 0x2e3660);
+    DEFINE_FUNCTION(figure, getRace, 0x29B230);
     log_info("| - AI API Hooks");
 
     DEFINE_FUNCTION(ai, getTargetAction, 0x2b2f50);
@@ -167,6 +168,7 @@ void initialize_data_hooks()
     DEFINE_FUNCTION(spell, onSpellRemove, 0x32b310);
     DEFINE_FUNCTION(spell, getSpellLine, 0x32a980);
     DEFINE_FUNCTION(spell, getLeveledSpellID, 0x26de20);
+    DEFINE_FUNCTION(spell, checkRaceIsAnimal, 0x26DA20);
 
     DEFINE_FUNCTION(effect, addEffect, 0x2dc880);
     DEFINE_FUNCTION(effect, setEffectXData, 0x2ddb30);

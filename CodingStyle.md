@@ -91,7 +91,27 @@ Don't leave whitespace at the end of lines.
 
 Coding style is all about readability and maintainability using commonly available tools.
 
-The limit on the length of lines is **120 columns** and this is strongly preferred.
+The limit on the length of lines is **120 columns** and this is a hard ceiling, not a target (project amendment).
+
+Do not chase the limit: keep the line on one line if it reads well, even when it could be wrapped. A simple function call is written on **one line, or at most two** — never split it into three or more fragment lines, and never orphan single arguments onto their own continuation lines when the call fits in two.
+
+Acceptable
+```c
+figureAPI.addBonusMultToStatistic(figures, STRENGTH, target_index, (int8_t)(-applied));
+```
+
+Acceptable (two lines, arguments grouped)
+```c
+figureAPI.addBonusMultToStatistic(figures, STRENGTH, target_index,
+                                  (int8_t)(-applied));
+```
+
+Not acceptable (simple call split into fragment lines)
+```c
+figureAPI.addBonusMultToStatistic(figures, STRENGTH,
+                                  target_index,
+                                  (int8_t)(-applied));
+```
 
 Statements longer than 120 columns will be broken into sensible chunks unless exceeding 120 columns significantly increases readability and does not hide information. Descendants are always shorter than the parent and placed substantially to the right.
 

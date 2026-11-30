@@ -97,6 +97,12 @@ DECLARE_FUNCTION(void, releaseIncomingSpellList, void *healer_list);
 DECLARE_FUNCTION(void, setFigureWalkPos, SF_CGdFigureJobs *_this, uint16_t figure_id, SF_Coord *target_pos,
                  uint8_t walk_mode, uint32_t set_redo_flag);
 /**
+ * getRace - Returns the race id of a figure. Engine passthrough (VA 0x69B230):
+ * if the figure has a master and the FOLLOW_MODE flag is clear, the race of
+ * the MASTER figure is returned (summons inherit the master's race).
+ */
+DECLARE_FUNCTION(uint8_t, getRace, SF_CGdFigure *figure, uint16_t figure_id);
+/**
  * @ingroup API
  * @brief Group of functions to manipulate the behavior and statistics of the game figures (units)
  */
@@ -139,4 +145,5 @@ typedef struct
     onStartJob_ptr onStartJob;
     setJob_ptr setJob;
     setFigureWalkPos_ptr setFigureWalkPos;
+    getRace_ptr getRace; // appended: ABI-compatible with older mods
 } FigureFunctions;

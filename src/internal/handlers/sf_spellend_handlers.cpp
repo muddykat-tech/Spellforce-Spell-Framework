@@ -1,4 +1,5 @@
 #include "sf_spellend_handlers.h"
+#include "sf_spelleffect_handlers.h"
 #include "../core/sf_hooks.h"
 #include "../core/sf_wrappers.h"
 
@@ -72,6 +73,33 @@ void __thiscall quickness_end_handler(SF_CGdSpell *_this, uint16_t spell_index)
         int8_t bonus = (int8_t)(-spellAPI.getXData(_this, spell_index, SPELL_STAT_MUL_MODIFIER));
         figureAPI.addBonusMultToStatistic(_this->CGdFigure, WALK_SPEED, target_index, bonus);
     }
+    default_end_handler(_this, spell_index);
+}
+
+// Guard (54) - force-end teardown: undo by the xdata marker only
+// (non-zero -> undo the saved value and reset, idempotent), then default teardown.
+void __thiscall guard_end_handler(SF_CGdSpell *_this, uint16_t spell_index)
+{
+    uint16_t target_index = _this->active_spell_list[spell_index].target.entity_index;
+    int8_t applied = (int8_t)spellAPI.getXData(_this, spell_index, SPELL_STAT_MUL_MODIFIER);
+    if (applied != 0)
+    {
+        figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR, target_index, (int8_t)(-applied));
+        spellAPI.setXData(_this, spell_index, SPELL_STAT_MUL_MODIFIER, 0);
+    }
+    default_end_handler(_this, spell_index);
+}
+
+// DecayArea (17) - force-end teardown, fixes the vanilla leak (EndSpell puts
+// 0x11 into the AOE group -> Done(spell,1) with no per-figure cleanup): same
+// self-limiting sweep as the expiry-run, undo by the instance's own
+// spell_data.params[1], then the default slot teardown.
+void __thiscall decay_area_end_handler(SF_CGdSpell *_this, uint16_t spell_index)
+{
+    SF_CGdResourceSpell spell_data;
+    spellAPI.getResourceSpellData(_this->CGdResource, &spell_data, _this->active_spell_list[spell_index].spell_id);
+    decay_area_sweep_attached_figures(_this->CGdFigureToolBox, _this->CGdFigure, spell_index,
+                                     (int8_t)spell_data.params[1]);
     default_end_handler(_this, spell_index);
 }
 

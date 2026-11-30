@@ -128,6 +128,13 @@ DECLARE_FUNCTION(void, tryClearCheckSpellsBeforeJob, SF_CGdSpell *_this, uint16_
  */
 DECLARE_FUNCTION(uint16_t, addSpellToFigure, SF_CGdSpell *_this, uint16_t spell_id,
                  uint16_t source_index, uint16_t target_index);
+/**
+ * checkRaceIsAnimal - Engine passthrough (VA 0x66DA20): looks the race up in
+ * the CGdResource runtime race map and returns the animal flag (bit 0x08 of
+ * the race value). Non-zero when the race id is a known animal race.
+ */
+DECLARE_FUNCTION(uint8_t, checkRaceIsAnimal, SF_CGdResource *CGdResource,
+                 uint8_t race_id);
 
 
 //TODO export spelljobs structure
@@ -463,5 +470,7 @@ typedef struct
      * @return The spell slot index, 0 when no free slot.
      */
     addSpellToFigure_ptr addSpellToFigure;
+
+    checkRaceIsAnimal_ptr checkRaceIsAnimal; // appended: ABI-compatible with older mods
 
 } SpellFunctions;

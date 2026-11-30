@@ -62,7 +62,8 @@ void register_vanilla_effect_handlers()
     registerEffectHandler(0x12, effect_fireshield1_handler);
     registerEffectHandler(0x13, effect_iceshield2_handler);
     registerEffectHandler(0x14, effect_lifetap_handler);
-    registerEffectHandler(0x15, effect_decay2_handler);
+    // DecayArea (17) (vanilla pointer effect_decay2_handler removed)
+    registerEffectHandler(0x15, &effect_decay_area);
     registerEffectHandler(0x16, effect_iceshield3_handler);
     registerEffectHandler(0x17, effect_summon_handler);
     registerEffectHandler(0x18, effect_petrify_handler);
@@ -74,21 +75,19 @@ void register_vanilla_effect_handlers()
     registerEffectHandler(0x1e, effect_detect_magic_handler);
     registerEffectHandler(0x1f, effect_weaken_handler);
     registerEffectHandler(0x20, effect_dark_banishing_handler);
-    registerEffectHandler(0x21, effect_slowness_area_handler);
-    registerEffectHandler(0x22, effect_inflexibility_area_handler);
+    // Area lines 37/38/40/49/51/53 share the two mass-applicator jobs:
+    // 0x21 debuff family, 0x29 buff family (jobs are mutually exclusive).
+    registerEffectHandler(0x21, &aoe_debuff_effect_handler);
     registerEffectHandler(0x23, effect_weaken_area_handler);
-    registerEffectHandler(0x24, effect_plague_area_handler);
     registerEffectHandler(0x25, effect_remediless_handler);
     registerEffectHandler(0x26, effect_healing_area_handler);
     registerEffectHandler(0x27, effect_sentinel_healing_handler);
     registerEffectHandler(0x28, effect_quickness_handler);
-    registerEffectHandler(0x29, effect_quickness_area_handler);
+    registerEffectHandler(0x29, &aoe_buff_effect_handler);
     registerEffectHandler(0x2a, effect_thornshield_handler);
     registerEffectHandler(0x2b, effect_flexibility_handler);
-    registerEffectHandler(0x2c, effect_flexibility_area_handler);
     registerEffectHandler(0x2d, effect_strength_handler);
-    registerEffectHandler(0x2e, effect_strength_area_handler);
-    registerEffectHandler(0x2f, effect_guard_handler);
+    registerEffectHandler(0x2f, &effect_guard);
     registerEffectHandler(0x30, effect_regenerate_handler);
     registerEffectHandler(0x31, effect_hallow_handler);
     registerEffectHandler(0x32, effect_fireshield2_handler);

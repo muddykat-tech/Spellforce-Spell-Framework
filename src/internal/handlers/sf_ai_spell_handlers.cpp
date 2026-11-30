@@ -668,38 +668,132 @@ uint32_t __thiscall default_support_ai_handler(SF_CGdBattleDevelopment *_this,
     return 2;
 }
 
-// Weird shit, might need fix?
+// Guard (54) rank table: no enemies -> 0; melee target 2, others 4,
+// wounded x0.5. The consumer prefers the SMALLER positive rank; the presence
+// gate for a target already carrying line 54 lives in rank_support_spell_hook.
+uint32_t __thiscall guard_ai_handler(SF_CGdBattleDevelopment *_this,
+                                     uint16_t target_index,
+                                     uint16_t spell_line,
+                                     SF_CGdResourceSpell *spell_data)
+{
+    (void)spell_line;
+    (void)spell_data;
+    uint32_t rank = 1;
+    if (_this->battleData.enemy_figures.entityCount == 0)
+    {
+        rank = 0;
+    }
+    else
+    {
+        if (toolboxAPI.isUnitMelee(_this->battleData.CGdFigureToolBox, target_index))
+        {
+            rank = rank << 1;
+        }
+        else
+        {
+            rank = rank << 2;
+        }
+        if (figureAPI.getCurrentStat(_this->battleData.CGdFigure, target_index, HEALTH) <
+            figureAPI.getMaxStat(_this->battleData.CGdFigure, target_index, HEALTH))
+        {
+            rank = rank >> 1;
+        }
+    }
+    return rank;
+}
+
+// Charisma (125) - strictly a self buff (engine 0x731BF0 enforces
+// target == source), AI casts whenever it can.
+uint32_t __thiscall default_self_ai_handler(SF_CGdBattleDevelopment *_this,
+                                            uint16_t target_index,
+                                            uint16_t spell_line,
+                                            SF_CGdResourceSpell *spell_data)
+{
+    uint32_t rank = 2;
+    if (_this->battleData.current_figure != target_index)
+    {
+        rank = 0;
+    }
+    return rank;
+}
+
+// SuicideHeal (105): heal = ((caster CHA + 15) * params[0] * 2) / 100
+// (engine effect 0x7497A0; crit branch ignored here,
+// AI plans for the base volume), self damage to the caster = params[1].
+// Gates: allied live target other than the caster; Remediless on target
+// blocks (mirrors healing_ai_handler); caster HP% strictly above target HP%;
+// caster survives the self damage (cur_hp > params[1]); anti-overheal
+// - target HP deficit must cover the base heal volume. Success rank 4
+// (intentional) - high priority, the spell trades caster HP
+// for an ally heal and should win contested slots.
+uint32_t __thiscall suicide_heal_ai_handler(SF_CGdBattleDevelopment *_this,
+                                            uint16_t target_index,
+                                            uint16_t spell_line,
+                                            SF_CGdResourceSpell *spell_data)
+{
+    uint16_t caster = _this->battleData.current_figure;
+    if ((caster == target_index) ||
+        (!figureAPI.isAlive(_this->battleData.CGdFigure, target_index)) ||
+        (!toolboxAPI.figuresCheckFriendly(_this->battleData.CGdFigureToolBox, caster, target_index)))
+    {
+        return 0;
+    }
+    if (toolboxAPI.hasSpellOnIt(_this->battleData.CGdFigureToolBox, target_index, kGdSpellLineRemediless))
+    {
+        return 0;
+    }
+    if (figureAPI.getCurrentHealthPercent(_this->battleData.CGdFigure, caster) <=
+        figureAPI.getCurrentHealthPercent(_this->battleData.CGdFigure, target_index))
+    {
+        return 0;
+    }
+    if (figureAPI.getCurrentStat(_this->battleData.CGdFigure, caster, HEALTH) <=
+        spell_data->params[1])
+    {
+        return 0;
+    }
+    uint32_t heal_amount = ((uint32_t)(figureAPI.getCurrentStat(_this->battleData.CGdFigure, caster, CHARISMA) +
+                                       15) * spell_data->params[0] * 2) / 100;
+    uint32_t target_deficit = (uint32_t)figureAPI.getMaxStat(_this->battleData.CGdFigure, target_index, HEALTH) -
+                               figureAPI.getCurrentStat(_this->battleData.CGdFigure, target_index, HEALTH);
+    if (target_deficit < heal_amount)
+    {
+        return 0;
+    }
+    return 4;
+}
+
+// SacrificeMana (66) (engine VA 0x746240):
+// transfer volume = ((caster CHA + 15) * params[0] * 2) / 100, the cast also
+// costs mana_cost. Gates: caster affords cost + volume; target mana deficit
+// covers the volume (no overfill); effective fill - the volume must exceed
+// the cast cost. Rank 2, doubled when the target deficit is at least half of
+// its max mana (deep-drained targets first). Replaces the old HP-based
+// formula (underflow-prone).
 uint32_t __thiscall sacrifice_mana_ai_handler(SF_CGdBattleDevelopment *_this,
                                               uint16_t target_index,
                                               uint16_t spell_line,
                                               SF_CGdResourceSpell *spell_data)
 {
-    uint32_t rank = 5;
-    uint16_t current_mp = figureAPI.getCurrentStat(_this->battleData.CGdFigure, _this->battleData.current_figure, MANA);
-    uint16_t max_mana = figureAPI.getMaxStat(_this->battleData.CGdFigure, _this->battleData.current_figure, MANA);
-    uint16_t current_health = figureAPI.getCurrentStat(_this->battleData.CGdFigure, target_index, HEALTH);
-    uint16_t max_health = figureAPI.getMaxStat(_this->battleData.CGdFigure, target_index, HEALTH);
-    if ((max_mana / 2 < current_mp) && (current_health < max_health))
+    uint32_t rank = 2;
+    uint16_t caster = _this->battleData.current_figure;
+    uint32_t amount = ((uint32_t)(figureAPI.getCurrentStat(_this->battleData.CGdFigure, caster, CHARISMA) +
+                                  15) * spell_data->params[0] * 2) / 100;
+    uint32_t caster_mana = figureAPI.getCurrentStat(_this->battleData.CGdFigure, caster, MANA);
+    uint32_t target_mana = figureAPI.getCurrentStat(_this->battleData.CGdFigure, target_index, MANA);
+    uint32_t target_max_mana = figureAPI.getMaxStat(_this->battleData.CGdFigure, target_index, MANA);
+    uint32_t target_deficit = (target_max_mana > target_mana)
+                                  ? (target_max_mana - target_mana)
+                                  : 0u;
+    if ((caster_mana < (uint32_t)spell_data->mana_cost + amount) ||
+        (target_deficit < amount) ||
+        (amount <= (uint32_t)spell_data->mana_cost))
     {
-        if (current_health == 0)
-        {
-            rank = 0;
-        }
-        else
-        {
-            if (max_health == 0)
-            {
-                rank = 0;
-            }
-            else
-            {
-                rank = (current_health * 2 - max_health) / (max_health * max_health);
-            }
-        }
+        return 0;
     }
-    else
+    if (target_deficit * 2 >= target_max_mana)
     {
-        rank = 0;
+        rank = rank << 1;
     }
     return rank;
 }
@@ -860,7 +954,7 @@ uint32_t __thiscall amok_ai_handler(SF_CGdBattleDevelopment *_this,
 {
     uint32_t rank = 2;
     if ((_this->battleData.enemy_figures.entityCount < 2) ||
-        (spell_data->params[2] < _this->battleData.current_target_level_possibly))
+        (spell_data->params[1] < _this->battleData.current_target_level_possibly))
     {
         rank = 0;
     }
@@ -1177,9 +1271,12 @@ uint32_t __thiscall dominate_animal_ai_handler(SF_CGdBattleDevelopment *_this,
     {
         rank = 0;
     }
-    //uint8_t race = _this->battleData.CGdFigure->figures[target_index].race;
-    //TODO CGdResource::isRaceAnimal passthrough
-    if (false)
+    // Vanilla 0x736500 (gate order - race check before resist roll):
+    // engine GetRace (0x69B230) resolves summon race inheritance via the
+    // FOLLOW_MODE flag, checkRaceIsAnimal (0x66DA20) reads the animal bit of
+    // the runtime race map - no hardcoded race id list needed.
+    if (!spellAPI.checkRaceIsAnimal(_this->battleData.CGdResource,
+                                   figureAPI.getRace(_this->battleData.CGdFigure, target_index)))
     {
         rank = 0;
     }

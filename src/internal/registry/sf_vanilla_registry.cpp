@@ -768,6 +768,7 @@ void initialize_vanilla_spells()
 
     SFSpell *illuminate = registrationAPI.registerSpell(kGdSpellLineIlluminate);
     registrationAPI.linkTypeHandler(illuminate, &illuminate_handler);
+    registrationAPI.linkAOEAIHandler(illuminate, &illuminate_ai_handler);
     registrationAPI.applySpellTag(illuminate, SpellTag::AOE_SPELL);
 
     SFSpell *fireshield = registrationAPI.registerSpell(kGdSpellLineFireShield);
@@ -797,6 +798,10 @@ void initialize_vanilla_spells()
 
     SFSpell *decay_2 = registrationAPI.registerSpell(kGdSpellLineDecayArea);
     registrationAPI.linkTypeHandler(decay_2, &decay2_handler);
+    // AOE tag is required for the AOE AI dispatcher to reach
+    // linkAOEAIHandler(17); refresh/end registrations for 17 are separate.
+    registrationAPI.applySpellTag(decay_2, SpellTag::AOE_SPELL);
+    registrationAPI.linkAOEAIHandler(decay_2, &decay_area_ai_handler);
 
     SFSpell *pain = registrationAPI.registerSpell(kGdSpellLinePain);
     registrationAPI.linkTypeHandler(pain, &pain_handler);
@@ -878,15 +883,21 @@ void initialize_vanilla_spells()
 
     SFSpell *area_slowness = registrationAPI.registerSpell(kGdSpellLineSlownessArea);
     registrationAPI.linkTypeHandler(area_slowness, &area_slowness_handler);
+    registrationAPI.linkAOEAIHandler(area_slowness, &slowness_area_ai_handler);
+    registrationAPI.applySpellTag(area_slowness, SpellTag::AOE_SPELL);
 
     SFSpell *area_inflexibility = registrationAPI.registerSpell(kGdSpellLineInflexibilityArea);
     registrationAPI.linkTypeHandler(area_inflexibility, &area_inflexibility_handler);
+    registrationAPI.linkAOEAIHandler(area_inflexibility, &inflexibility_area_ai_handler);
+    registrationAPI.applySpellTag(area_inflexibility, SpellTag::AOE_SPELL);
 
     SFSpell *area_weaken = registrationAPI.registerSpell(kGdSpellLineWeakenArea);
     registrationAPI.linkTypeHandler(area_weaken, &area_weaken_handler);
 
     SFSpell *area_plauge = registrationAPI.registerSpell(kGdSpellLinePlagueArea);
     registrationAPI.linkTypeHandler(area_plauge, &area_plague_handler);
+    registrationAPI.linkAOEAIHandler(area_plauge, &plague_area_ai_handler);
+    registrationAPI.applySpellTag(area_plauge, SpellTag::AOE_SPELL);
 
     SFSpell *remediless = registrationAPI.registerSpell(kGdSpellLineRemediless);
     registrationAPI.linkTypeHandler(remediless, &remediless_handler);
@@ -927,21 +938,28 @@ void initialize_vanilla_spells()
 
     SFSpell *area_quickness = registrationAPI.registerSpell(kGdSpellLineQuicknessArea);
     registrationAPI.linkTypeHandler(area_quickness, &area_quickness_handler);
+    registrationAPI.linkAOEAIHandler(area_quickness, &quickness_area_ai_handler);
+    registrationAPI.applySpellTag(area_quickness, SpellTag::AOE_SPELL);
 
     SFSpell *flexibility = registrationAPI.registerSpell(kGdSpellLineFlexibility);
     registrationAPI.linkTypeHandler(flexibility, &flexibility_handler);
 
     SFSpell *area_flexibility = registrationAPI.registerSpell(kGdSpellLineFlexibilityArea);
     registrationAPI.linkTypeHandler(area_flexibility, &area_flexibility_handler);
+    registrationAPI.linkAOEAIHandler(area_flexibility, &flexibility_area_ai_handler);
+    registrationAPI.applySpellTag(area_flexibility, SpellTag::AOE_SPELL);
 
     SFSpell *strength = registrationAPI.registerSpell(kGdSpellLineStrengthen);
     registrationAPI.linkTypeHandler(strength, &strength_handler);
 
     SFSpell *area_strength = registrationAPI.registerSpell(kGdSpellLineStrengthenArea);
     registrationAPI.linkTypeHandler(area_strength, &area_strength_handler);
+    registrationAPI.linkAOEAIHandler(area_strength, &strengthen_area_ai_handler);
+    registrationAPI.applySpellTag(area_strength, SpellTag::AOE_SPELL);
 
     SFSpell *guard = registrationAPI.registerSpell(kGdSpellLineGuard);
     registrationAPI.linkTypeHandler(guard, &guard_handler);
+    registrationAPI.linkSingleTargetAIHandler(guard, &guard_ai_handler);
 
     SFSpell *remove_curse = registrationAPI.registerSpell(kGdSpellLineRemoveCurse);
     registrationAPI.linkTypeHandler(remove_curse, &remove_curse_handler);
@@ -1013,6 +1031,8 @@ void initialize_vanilla_spells()
     registrationAPI.linkAOEAIHandler(blizzard, &rain_ai_handler);
     registrationAPI.applySpellTag(blizzard, SpellTag::AOE_SPELL);
 
+    // AcidCloud (75): tower-only, AOE-AI hook not invoked for towers (vanilla path)
+    // - no AI registration
     SFSpell *acid_cloud = registrationAPI.registerSpell(kGdSpellLineAcidCloud);
     registrationAPI.linkTypeHandler(acid_cloud, &acid_cloud_handler);
     registrationAPI.applySpellTag(acid_cloud, SpellTag::AOE_SPELL);
@@ -1151,6 +1171,7 @@ void initialize_vanilla_spells()
 
     SFSpell *suicide_heal = registrationAPI.registerSpell(kGdSpellLineSuicideHeal);
     registrationAPI.linkTypeHandler(suicide_heal, &suicide_heal_handler);
+    registrationAPI.linkSingleTargetAIHandler(suicide_heal, &suicide_heal_ai_handler);
     registrationAPI.applySpellTag(suicide_heal, SpellTag::HEALING_SPELL);
 
     SFSpell *summon_6 = registrationAPI.registerSpell(kGdSpellLineSummonWolf);
@@ -1169,7 +1190,7 @@ void initialize_vanilla_spells()
     SFSpell *dominate_animal = registrationAPI.registerSpell(kGdSpellLineDominateAnimal);
     registrationAPI.linkTypeHandler(dominate_animal, &dominate_animal_handler);
     registrationAPI.applySpellTag(dominate_animal, SpellTag::DOMINATION_SPELL);
-    registrationAPI.linkSingleTargetAIHandler(dominate_animal, &dominate_ai_handler);
+    registrationAPI.linkSingleTargetAIHandler(dominate_animal, &dominate_animal_ai_handler);
 
     // Would this defeat Jack Slash?
     SFSpell *summon_7 = registrationAPI.registerSpell(kGdSpellLineSummonBear);
@@ -1194,6 +1215,7 @@ void initialize_vanilla_spells()
 
     SFSpell *dispel_black_aura = registrationAPI.registerSpell(kGdSpellLineDispelBlackAura);
     registrationAPI.linkTypeHandler(dispel_black_aura, &dispel_black_aura_handler);
+    registrationAPI.linkSingleTargetAIHandler(dispel_black_aura, &dispel_black_aura_ai_handler);
 
     SFSpell *aura14 = registrationAPI.registerSpell(kGdSpellLineAuraFastWalking);
     registrationAPI.linkTypeHandler(aura14, &aura_handler);
@@ -1252,6 +1274,7 @@ void initialize_vanilla_spells()
 
     SFSpell *charisma = registrationAPI.registerSpell(kGdSpellLineCharisma);
     registrationAPI.linkTypeHandler(charisma, &charisma_handler);
+    registrationAPI.linkSingleTargetAIHandler(charisma, &default_self_ai_handler);
 
     SFSpell *shockwave = registrationAPI.registerSpell(kGdSpellLineShockwave);
     registrationAPI.linkTypeHandler(shockwave, &shockwave_handler);
@@ -1277,6 +1300,7 @@ void initialize_vanilla_spells()
 
     SFSpell *enlightenment = registrationAPI.registerSpell(kGdSpellLineEnlightenment);
     registrationAPI.linkTypeHandler(enlightenment, &enlightenment_handler);
+    registrationAPI.linkSingleTargetAIHandler(enlightenment, &enlightment_ai_handler);
 
     SFSpell *aura19 = registrationAPI.registerSpell(kGdSpellLineAuraManaTap);
     registrationAPI.linkTypeHandler(aura19, &aura_handler);
@@ -1286,6 +1310,7 @@ void initialize_vanilla_spells()
 
     SFSpell *meditation = registrationAPI.registerSpell(kGdSpellLineMeditation);
     registrationAPI.linkTypeHandler(meditation, &meditation_handler);
+    registrationAPI.linkSingleTargetAIHandler(meditation, &meditation_ai_handler);
 
     SFSpell *summon_8 = registrationAPI.registerSpell(kGdSpellLineFireElemental);
     registrationAPI.linkTypeHandler(summon_8, &summons_handler);
@@ -1586,6 +1611,7 @@ void initialize_vanilla_spells()
 
     SFSpell *area_darkness = registrationAPI.registerSpell(kGdSpellLineDarknessArea);
     registrationAPI.linkTypeHandler(area_darkness, &area_darkness_handler);
+    registrationAPI.linkAOEAIHandler(area_darkness, &darkness_area_ai_handler);
     registrationAPI.applySpellTag(area_darkness, SpellTag::AOE_SPELL);
 
     SFSpell *chain4 = registrationAPI.registerSpell(kGdSpellLineChainMutation);
@@ -1630,6 +1656,7 @@ void initialize_vanilla_spells()
 
     SFSpell *clay_feet = registrationAPI.registerSpell(kGdSpellLineFeetClay);
     registrationAPI.linkTypeHandler(clay_feet, &clay_feet_handler);
+    registrationAPI.linkAOEAIHandler(clay_feet, &feet_clay_ai_handler);
     registrationAPI.applySpellTag(clay_feet, SpellTag::AOE_SPELL);
 
     SFSpell *mirage = registrationAPI.registerSpell(kGdSpellLineMirrorImage);
