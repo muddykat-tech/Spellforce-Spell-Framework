@@ -10,7 +10,7 @@ FigureFunctions *figureAPI;
 RegistrationFunctions *registrationAPI;
 EffectFunctions *effectAPI;
 
-// Id policy: max(vanilla)+1, owner directive 2026-11-04 (free holes are not
+// Id policy: max(vanilla)+1 (free holes are not
 // picked anymore). The gamedata chunk 2002 record carries the Ice Comet as
 // spell id 3554 (vanilla max 3553 + 1) with SpellLine=246 (vanilla max 245
 // + 1). The engine resolves spell id -> line at cast time and the framework
@@ -22,7 +22,7 @@ EffectFunctions *effectAPI;
 #define ICE_COMET_SPELL_ID 3554
 #define ICE_COMET_LINE 246
 
-// Spell job: max(vanilla)+1, owner directive 2026-11-04 ("everything below
+// Spell job: max(vanilla)+1 ("everything below
 // is occupied"). NOTE: 172 == 0xac == INTERFERENCE_JOB of the interference
 // example; the collision only bites when both mods are loaded at the same
 // time (see the caveat in README.md).

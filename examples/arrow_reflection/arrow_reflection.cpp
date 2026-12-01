@@ -9,7 +9,7 @@
 // The custom Spell Type also must be defined within GameData.cff
 // and provided with at least one spell corresponding to it
 
-// line 247 in working gamedata (spell 3554 overwritten for testing), owner directive 2026-11-04
+// line 247 in working gamedata (spell 3554 overwritten for testing)
 #define ARROWS_REFLECTION_LINE 247
 #define ARROWS_REFLECTION_JOB 0xaf
 
@@ -173,8 +173,8 @@ uint16_t __thiscall arrows_reflection_phys_handler(SF_CGdEffect *_this, uint16_t
     // we wrapped up distance calculations in its own function as well
     uint32_t distance = getDistance(&_this->CGdFigure->figures[source].position, &_this->CGdFigure->figures[target].position);
 
-    // Flight timing restored verbatim from the original example (HEAD): owner
-    // directive 2026-11-05 — donor-length reuse collapsed the flight (donor
+    // Flight timing restored verbatim from the original example (HEAD):
+    // donor-length reuse collapsed the flight (donor
     // finishes before reflection fires).
 
     // we don't need the distance itself, let's translate it into flight time with some numbers
@@ -217,7 +217,7 @@ uint16_t __thiscall arrows_reflection_phys_handler(SF_CGdEffect *_this, uint16_t
     // the cloned projectile carries the full damage the attacker was going to deal
     effectAPI->setEffectXData(_this, clone_id, EFFECT_PHYSICAL_DAMAGE, damage);
 
-    // Damage attribution (owner decision): the clone's landing damage is dealt by the attacker
+    // Damage attribution: the clone's landing damage is dealt by the attacker
     // (self-hit) — the server-side hook reads source from xdata ENTITY_INDEX. The clone's VISUAL
     // is independent of these keys: it comes from the record's source pair copied by cloneEffect
     // (K12), so the client template resolver uses the donor's weapon.

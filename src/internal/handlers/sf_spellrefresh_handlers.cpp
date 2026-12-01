@@ -1005,23 +1005,25 @@ int __thiscall domination_spell_refresh_handler(SF_CGdSpell *_this,
     log_info("Domination Spell Refresh Handler Called");
 #endif
 
-    uint16_t spell_id = _this->active_spell_list[spell_index].spell_id;
-
-    SF_CGdResourceSpell spell_data;
-    SF_CGdResourceSpell *ref = spellAPI.getResourceSpellData(_this->CGdResource, &spell_data, spell_id);
-
-    uint16_t spell_line_id = ref->spell_line_id;
-    uint16_t target_index = _this->active_spell_list[spell_line_id].target.entity_index;
+    uint16_t target_index = _this->active_spell_list[spell_index].target.entity_index;
     // This is quite literially, just so domination spells do not stack
     // if any of these spells are on the target, we return 0
 
-    // we need to get the spell ids of all spells with the internal tag 'DOMINATION'
+    // we need to get the spell lines of all spells with the internal tag 'DOMINATION'
     std::list<uint16_t> domination_spell_ids;
     for (SFSpell *spell : g_internal_spell_list)
     {
         if (spell->spell_tags & SpellTag::DOMINATION_SPELL)
         {
-            domination_spell_ids.push_back(spell_line_id);
+            // SFSpell carries no line field, so resolve the line through the
+            // spell's resource data (spell_id != spell_line_id for mods).
+            SF_CGdResourceSpell tagged_data;
+            SF_CGdResourceSpell *tagged_ref = spellAPI.getResourceSpellData(
+                _this->CGdResource, &tagged_data, spell->spell_id);
+            if (tagged_ref->spell_line_id != 0)
+            {
+                domination_spell_ids.push_back(tagged_ref->spell_line_id);
+            }
         }
     }
 #if _DEBUG_
@@ -1031,7 +1033,7 @@ int __thiscall domination_spell_refresh_handler(SF_CGdSpell *_this,
     bool hasDominationSpell = false;
     for (uint16_t spell_id : domination_spell_ids)
     {
-        if (toolboxAPI.hasSpellOnIt(_this->CGdFigureToolBox, target_index, spell_id) == 0)
+        if (toolboxAPI.hasSpellOnIt(_this->CGdFigureToolBox, target_index, spell_id) != 0)
         {
             if (toolboxAPI.getSpellIndexOfType(_this->CGdFigureToolBox, target_index, spell_id,
                                                spell_index) != 0)
@@ -1049,5 +1051,49 @@ int __thiscall case_da_refresh_handler(SF_CGdSpell *_this, uint16_t spell_index)
 #if _DEBUG_
     log_info("case 0xda block refresh handler called");
 #endif
+
+    uint16_t spell_id = _this->active_spell_list[spell_index].spell_id;
+
+    SF_CGdResourceSpell new_spell_data;
+    SF_CGdResourceSpell *new_ref =
+        spellAPI.getResourceSpellData(_this->CGdResource, &new_spell_data, spell_id);
+    if (new_ref->spell_id == 0)
+        return 1;
+
+    uint16_t spell_line = new_ref->spell_line_id;
+    uint16_t target_index =
+        _this->active_spell_list[spell_index].target.entity_index;
+
+    // No old shield on the target - the cast simply goes through.
+    if (toolboxAPI.hasSpellOnIt(_this->CGdFigureToolBox, target_index, spell_line) == 0)
+        return 1;
+
+    uint16_t old_index = toolboxAPI.getSpellIndexOfType(
+        _this->CGdFigureToolBox, target_index, spell_line, spell_index);
+    if (!old_index)
+        return 1;
+
+    // Resource data of the OLD instance (not the one being cast).
+    SF_CGdResourceSpell old_spell_data;
+    SF_CGdResourceSpell *old_ref = spellAPI.getResourceSpellData(
+        _this->CGdResource, &old_spell_data,
+        _this->active_spell_list[old_index].spell_id);
+
+    // Intentional divergence from vanilla, where
+    // only a strictly higher level replaces): level gate is skill_requirements[2];
+    // NEW >= OLD (equal included) replaces, NEW < OLD denies, missing OLD data
+    // counts as level 0 and allows the replacement.
+    uint16_t old_level = 0;
+    if (old_ref->spell_id != 0)
+        old_level = old_ref->skill_requirements[2];
+
+    if (new_ref->skill_requirements[2] < old_level)
+        return 0;
+
+    // Repo-convention removal tail; vanilla OnSpellRemove has no 0xDA branch,
+    // so skipping it is equivalent here.
+    spellAPI.removeDLLNode(_this, old_index);
+    spellAPI.setEffectDone(_this, old_index, 0);
+
     return 1;
 }

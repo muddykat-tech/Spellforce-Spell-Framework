@@ -59,15 +59,15 @@ static inline SF_ResolverKey rtfx_unpack_key(uint32_t packed)
 
 /* Raw key dword exactly as the engine loads it (0x7E0AC0 mov ecx,[edi]):
  * all 4 bytes at the key pointer, NOT the pack output - the +3 byte must
- * survive into bits 16..23 of the cat6 search key (review R-2). */
+ * survive into bits 16..23 of the cat6 search key. */
 static inline uint32_t rtfx_load_key_dword(const SF_ResolverKey *key)
 {
     return *(const uint32_t *)(const void *)key;
 }
 
 /* cat3 variant byte (0x7E0C61 cvttss2si + 0x7E0C65 movzx esi,al): the scaled
- * product is truncated to int and then to u8, exactly like vanilla (review
- * R-1) - bits above 7 are dropped, no full-int key bits. */
+ * product is truncated to int and then to u8, exactly like vanilla -
+ * bits above 7 are dropped, no full-int key bits. */
 static inline uint32_t rtfx_cat3_variant(float product)
 {
     return (uint32_t)(uint8_t)(int)product;

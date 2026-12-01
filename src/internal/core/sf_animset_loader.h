@@ -39,7 +39,7 @@ typedef struct
 } AnimsetFilmSet;
 
 /** Raw values of one ranged[] element: aim and shoot are two separate film
- * lists; BOTH are mandatory at validation time (owner decision). */
+ * lists; BOTH are mandatory at validation time. */
 typedef struct
 {
     int32_t weapon;

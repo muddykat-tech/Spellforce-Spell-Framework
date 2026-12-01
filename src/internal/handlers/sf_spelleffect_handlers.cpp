@@ -610,7 +610,7 @@ void __thiscall effect_aura (SF_CGdSpell *_this, uint16_t spell_index)
             return;
         }
         // Dead code carried over as-is from the pre-refactor detach block:
-        // unreachable after the if/else above, do not "fix" (TZ dedup rules).
+        // unreachable after the if/else above, do not "fix" - kept verbatim on purpose.
         aura_detach(_this, spell_index, source_index);
     }
     spellAPI.setXData(_this, spell_index, EFFECT_EFFECT_INDEX, 0);

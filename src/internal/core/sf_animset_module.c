@@ -219,7 +219,7 @@ static int acceptFilmSet(const AnimsetFilmSet *set, AnimsetFilmSetEntry *out_set
 }
 
 /** @brief Checks one ranged[] record and fills the registry set. Both phases
- * are mandatory (owner decision) and the type must sit in the
+ * are mandatory and the type must sit in the
  * weapon_types catalog with attack_style "ranged" (cross-check; the
  * registry is finalized earlier in the Core Module Phase). */
 static int acceptRangedSet(const AnimsetRangedSet *set, AnimsetRangedEntry *out_set,

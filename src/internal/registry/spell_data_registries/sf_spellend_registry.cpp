@@ -46,63 +46,63 @@ void register_vanilla_spell_end_handlers()
 
     // Basic Spells that use OnSpellRemove and the default handlers
     registerSpellEndHandler(kGdSpellLineSlowness, &slowness_end_handler);
-    registerSpellEndHandler(0x10, &decay1_end_handler);
-    registerSpellEndHandler(0x22, &inflexibility_end_handler);
-    registerSpellEndHandler(0x23, &weaken_end_handler);
-    registerSpellEndHandler(0x30, &quickness_end_handler);
-    registerSpellEndHandler(0x36, &guard_end_handler); // Guard (54)
-    registerSpellEndHandler(0x32, &flexibility_end_handler);
-    registerSpellEndHandler(0x34, &strength_end_handler);
-    registerSpellEndHandler(0x40, &brilliance_end_handler);
-    registerSpellEndHandler(0x41, &brilliance_end_handler);
-    registerSpellEndHandler(0x63, &suffocation_end_handler); // 99 and 100 in ghidra switch case respectivly
-    registerSpellEndHandler(0x64, &inablility_end_handler);  // ^
-    registerSpellEndHandler(0x65, &slow_fighting_end_handler);
-    registerSpellEndHandler(0x74, &dexterity_end_handler);
-    registerSpellEndHandler(0x75, &edurance_end_handler);
-    registerSpellEndHandler(0x76, &fast_fighting_end_handler);
-    registerSpellEndHandler(0x7d, &charisma_end_handler);
-    registerSpellEndHandler(0x82, &enlightenment_end_handler);
-    registerSpellEndHandler(0x87, &melt_resistance_end_handler);
-    registerSpellEndHandler(0x8a, &chill_resistance_end_handler);
-    registerSpellEndHandler(0xae, &black_almightness_end_handler);
-    registerSpellEndHandler(0xaf, &white_almightness_end_handler);
-    registerSpellEndHandler(0xb3, &white_almightness_end_handler);
-    registerSpellEndHandler(0xb2, &black_almightness_end_handler);
-    registerSpellEndHandler(0xc7, &mutation_end_handler); // 199 in ghidra switch case
-    registerSpellEndHandler(0xe5, &eternity_end_handler);
-    registerSpellEndHandler(0xe9, &mutation_end_handler);
-    registerSpellEndHandler(0xd2, &clay_feet_end_handler);
+    registerSpellEndHandler(kGdSpellLineDecay, &decay1_end_handler);
+    registerSpellEndHandler(kGdSpellLineInflexibility, &inflexibility_end_handler);
+    registerSpellEndHandler(kGdSpellLineWeaken, &weaken_end_handler);
+    registerSpellEndHandler(kGdSpellLineQuickness, &quickness_end_handler);
+    registerSpellEndHandler(kGdSpellLineGuard, &guard_end_handler); // Guard (54)
+    registerSpellEndHandler(kGdSpellLineFlexibility, &flexibility_end_handler);
+    registerSpellEndHandler(kGdSpellLineStrengthen, &strength_end_handler);
+    registerSpellEndHandler(kGdSpellLineRetention, &brilliance_end_handler);
+    registerSpellEndHandler(kGdSpellLineBrilliance, &brilliance_end_handler);
+    registerSpellEndHandler(kGdSpellLineSuffocation, &suffocation_end_handler); // 99 and 100 in ghidra switch case respectivly
+    registerSpellEndHandler(kGdSpellLineInability, &inablility_end_handler);  // ^
+    registerSpellEndHandler(kGdSpellLineSlowFighting, &slow_fighting_end_handler);
+    registerSpellEndHandler(kGdSpellLineDexterity, &dexterity_end_handler);
+    registerSpellEndHandler(kGdSpellLineEndurance, &edurance_end_handler);
+    registerSpellEndHandler(kGdSpellLineFastFighting, &fast_fighting_end_handler);
+    registerSpellEndHandler(kGdSpellLineCharisma, &charisma_end_handler);
+    registerSpellEndHandler(kGdSpellLineEnlightenment, &enlightenment_end_handler);
+    registerSpellEndHandler(kGdSpellLineMeltResistance, &melt_resistance_end_handler);
+    registerSpellEndHandler(kGdSpellLineChillResistance, &chill_resistance_end_handler);
+    registerSpellEndHandler(kGdSpellLineEssenceBlack, &black_almightness_end_handler);
+    registerSpellEndHandler(kGdSpellLineEssenceWhite, &white_almightness_end_handler);
+    registerSpellEndHandler(kGdSpellLineAlmightinessWhite, &white_almightness_end_handler);
+    registerSpellEndHandler(kGdSpellLineAlmightinessBlack, &black_almightness_end_handler);
+    registerSpellEndHandler(kGdSpellLineMutation, &mutation_end_handler); // 199 in ghidra switch case
+    registerSpellEndHandler(kGdSpellLineEternity, &eternity_end_handler);
+    registerSpellEndHandler(kGdSpellLineMutationChained, &mutation_end_handler);
+    registerSpellEndHandler(kGdSpellLineFeetClay, &clay_feet_end_handler);
 
     // invulnerability, illuminate, remediless, unkn (85) and demoralization
-    registerSpellEndHandler(0x06, &common_handler_check_battle);
-    registerSpellEndHandler(0xb, &common_handler_check_battle);
-    registerSpellEndHandler(0x29, &common_handler_check_battle);
-    registerSpellEndHandler(0x55, &common_handler_check_battle);
-    registerSpellEndHandler(0x80, &common_handler_check_battle);
+    registerSpellEndHandler(kGdSpellLineInvulnerability, &common_handler_check_battle);
+    registerSpellEndHandler(kGdSpellLineIlluminate, &common_handler_check_battle);
+    registerSpellEndHandler(kGdSpellLineRemediless, &common_handler_check_battle);
+    registerSpellEndHandler(kGdSpellLineBerserk, &common_handler_check_battle);
+    registerSpellEndHandler(kGdSpellLineDemoralization, &common_handler_check_battle);
 
     // Freeze, Petrify
     registerSpellEndHandler(kGdSpellLineFreeze, &common_handler_check_unfreeze);
     registerSpellEndHandler(kGdSpellLinePetrify, &common_handler_check_unfreeze);
 
-    registerSpellEndHandler(0x0a, &fog_end_handler);
+    registerSpellEndHandler(kGdSpellLineFog, &fog_end_handler);
 
     // Fireshield, Fiegn Death and Manashield
-    registerSpellEndHandler(0xc, &common_handler_job_battle_check);
-    registerSpellEndHandler(0x5d, &common_handler_job_battle_check);
-    registerSpellEndHandler(0xda, &common_handler_job_battle_check);
+    registerSpellEndHandler(kGdSpellLineFireShield, &common_handler_job_battle_check);
+    registerSpellEndHandler(kGdSpellLineFeignDeath, &common_handler_job_battle_check);
+    registerSpellEndHandler(kGdSpellLineManaShield, &common_handler_job_battle_check);
 
     // Next block in switch
-    registerSpellEndHandler(0xe, &common_handler_unfreeze);
-    registerSpellEndHandler(0x16, &common_handler_unfreeze);
-    registerSpellEndHandler(0x91, &common_handler_unfreeze);
-    registerSpellEndHandler(0xa8, &common_handler_unfreeze);
-    registerSpellEndHandler(0xa9, &common_handler_unfreeze);
-    registerSpellEndHandler(0xeb, &common_handler_unfreeze);
+    registerSpellEndHandler(kGdSpellLineIceBurst, &common_handler_unfreeze);
+    registerSpellEndHandler(kGdSpellLineIceShieldStun, &common_handler_unfreeze);
+    registerSpellEndHandler(kGdSpellLineIceburstTower, &common_handler_unfreeze);
+    registerSpellEndHandler(kGdSpellLineIceArrowEffect, &common_handler_unfreeze);
+    registerSpellEndHandler(kGdSpellLineIceBlockEffect, &common_handler_unfreeze);
+    registerSpellEndHandler(kGdSpellLineIceBurstChained, &common_handler_unfreeze);
 
-    registerSpellEndHandler(0xf, &common_handler_job_battle_check2);
-    registerSpellEndHandler(0x2f, &common_handler_job_battle_check2);
-    registerSpellEndHandler(0x56, &common_handler_job_battle_check2);
+    registerSpellEndHandler(kGdSpellLineIceShield, &common_handler_job_battle_check2);
+    registerSpellEndHandler(kGdSpellLineThornShield, &common_handler_job_battle_check2);
+    registerSpellEndHandler(kGdSpellLineInvisibility, &common_handler_job_battle_check2);
 
     // Goto section in switch
     // DecayArea (17) (was common_handler_done: vanilla AOE-group leak)
@@ -133,9 +133,9 @@ void register_vanilla_spell_end_handlers()
     registerSpellEndHandler(kGdSpellLineConfuseArea, &common_handler_done);
     registerSpellEndHandler(kGdSpellLineChainManatap, &common_handler_done);
 
-    registerSpellEndHandler(0x15, &common_handler_check_unfreeze2);
-    registerSpellEndHandler(0xa1, &common_handler_check_unfreeze2);
-    registerSpellEndHandler(0xa7, &common_handler_check_unfreeze2);
+    registerSpellEndHandler(kGdSpellLineHypnotize, &common_handler_check_unfreeze2);
+    registerSpellEndHandler(kGdSpellLineHypnotizeTower, &common_handler_check_unfreeze2);
+    registerSpellEndHandler(kGdSpellLineHypnotizeTwo, &common_handler_check_unfreeze2);
 
     // Case 0x48 (FUN_007b410) -> break;
     // Case 0x4f (FUN_007b360) -> break;

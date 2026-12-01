@@ -19,7 +19,7 @@
 // >= 0x8000 is skipped with a warning - the short window guard).
 //
 // Data requirements (see README.md): SpellLine 251, Spell <SPELL_ID> —
-// owner-confirmed free id (vanilla occupies 3555-3573, see README), SpellJob 177,
+// confirmed free id (vanilla occupies 3555-3573, see README), SpellJob 177,
 // params[0] = buff duration in ms, params[1] = extra arrows per shot (default
 // 3 in the shipped gamedata; tunable without recompilation).
 // ============================================================================

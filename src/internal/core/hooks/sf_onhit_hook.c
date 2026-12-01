@@ -332,7 +332,7 @@ void __thiscall sf_onhit_hook(SF_CGdFigureJobs *_this, uint16_t source_index,
         // A 0-0 weapon (all damage comes from enchantments) and unarmed attackers
         // (stats 0-0 without a weapon item) deliberately fall through to the full
         // else branch: cast interruption, on-hit phases, projectile, Havoc curse
-         // and weapon enchantments (owner decision).
+         // and weapon enchantments.
         bool glanced = (damage == 0) && (weapon_stats.max_dmg > 1);
         if (glanced)
         {

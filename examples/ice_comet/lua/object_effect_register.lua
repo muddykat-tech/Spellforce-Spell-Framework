@@ -557,6 +557,6 @@ RegisterScriptEffects()
 
 
 
--- Ice Comet example mod (spell line 246, max(vanilla)+1 owner directive 2026-11-04): custom fall visual in a line slot.
+-- Ice Comet example mod (spell line 246, max(vanilla)+1): custom fall visual in a line slot.
 -- The line slot keeps the vanilla Blizzard fall visual (line 0 default) intact.
 SpellEffect{default=kGdEffectBlizzardFall, line=246, hit="IceCometFall"}

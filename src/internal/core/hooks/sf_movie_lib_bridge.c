@@ -268,7 +268,7 @@ static bool animNameResolves(const char *name)
 /* ---- DrwSound.lua replica (sound name -> event id) ---------------------- */
 
 /* The vanilla file holds 403 source entries / 402 distinct Data keys (measured
- * 2026-11-04, DrwSound.lua l.6-860); the cap must exceed that with headroom
+ * from DrwSound.lua l.6-860); the cap must exceed that with headroom
  * for modded files. Static cost: 1024 x 64 B. */
 #define SFSF_DRW_SOUND_MAX_KEYS 1024
 #define SFSF_DRW_SOUND_NAME_MAX 64
@@ -764,7 +764,7 @@ static LibCacheEntry *findLibCacheEntry(void *movie_lib)
     return NULL;
 }
 
-/** @brief Policy observability (owner decision): a DEBUG snapshot of
+/** @brief Policy observability: a DEBUG snapshot of
  * the cache occupancy, printed at every configure completion and eviction.
  * Visible at the sfsf.ini debug level; INFO installs see nothing of it. */
 static void logCacheSnapshot(const char *event, const LibCacheEntry *entry)
@@ -982,8 +982,8 @@ static bool donorSoundFromMovie(const SF_CDrwMovie *movie, void *expected_vftabl
 }
 
 /**
- * @brief Donor cascade for a pair without an explicit sound (owner decision
- * 2026-11-04), job = jobMap(weapon), all lookups at variant 0:
+ * @brief Donor cascade for a pair without an explicit sound:
+ * job = jobMap(weapon), all lookups at variant 0:
  * 1. subkey = weapon - the racial per-weapon attack film;
  * 2. subkey = 1 (kDrwWtDefault) - the weapon-type default;
  * 3. subkey = 0 (kDrwAnimDefault) - the job default (hero-male carries its
@@ -994,7 +994,7 @@ static bool donorSoundFromMovie(const SF_CDrwMovie *movie, void *expected_vftabl
 static bool findDonorSwingSound(void *movie_lib, uint16_t weapon,
                                 int *out_id, float *out_offset, float *out_length)
 {
-    /* Cascade order (owner decision 2026-11-04): the racial per-weapon film
+    /* Cascade order: the racial per-weapon film
      * first, then the weapon-type default (kDrwWtDefault = 1), then the job
      * default (kDrwAnimDefault = 0). All lookups are variant 0. */
     const uint16_t subkeys[3] = {weapon, 1, 0};
@@ -1014,7 +1014,7 @@ static bool findDonorSwingSound(void *movie_lib, uint16_t weapon,
 
 /**
  * @brief Ranged donor cascade for a shoot phase without an explicit sound
- * (owner decision, "analogous to melee"): (74, weapon) first, then
+ * ("analogous to melee"): (74, weapon) first, then
  * (74, 0) - the vanilla fire-arrow sound sits on the Range2 job default
  * (ofil l.1380). Aim phases never inherit a sound (vanilla aims silently).
  */
@@ -1162,8 +1162,8 @@ static bool registerFilmSet(void *movie_lib, int job, uint8_t subkey,
             {
                 /* Expected outcome for libs without a vanilla swing sound on
                  * the cascade keys (exotic NPC libs, soundless Punch blocks):
-                 * a silent film is the documented README result - INFO, not
-                 * an anomaly (review R2-3). */
+                 * a silent film is the expected result - INFO, not
+                 * an anomaly. */
                 log_info("Animset bridge: no donor swing sound for weapon %d, film silent",
                          (int)donor_weapon);
             }

@@ -40,11 +40,11 @@ damage_handler_ptr get_spell_damage(const uint16_t spell_line_id, SpellDamagePha
 
 void __thiscall register_vanilla_spell_damage_handlers()
 {
-    registerSpellDamageHandler(0x06, &invulnerability_dmg_handler, SpellDamagePhase::PRE);
-    registerSpellDamageHandler(0x97, &durability_dmg_handler, SpellDamagePhase::PRE);
-    registerSpellDamageHandler(0x9b, &durability_dmg_handler, SpellDamagePhase::PRE);
-    registerSpellDamageHandler(0x9d, &steelskin_dmg_handler, SpellDamagePhase::PRE);
-    registerSpellDamageHandler(0xd5, &feedback_dmg_handler, SpellDamagePhase::PRE);
+    registerSpellDamageHandler(kGdSpellLineInvulnerability, &invulnerability_dmg_handler, SpellDamagePhase::PRE);
+    registerSpellDamageHandler(kGdSpellLineAbilityEndurance, &durability_dmg_handler, SpellDamagePhase::PRE);
+    registerSpellDamageHandler(kGdSpellLineAbilityDurability, &durability_dmg_handler, SpellDamagePhase::PRE);
+    registerSpellDamageHandler(kGdSpellLineAbilitySteelSkin, &steelskin_dmg_handler, SpellDamagePhase::PRE);
+    registerSpellDamageHandler(kGdSpellLineVoodoo, &feedback_dmg_handler, SpellDamagePhase::PRE);
 
     registerSpellDamageHandler(kGdSpellLineFireShield, &dmg_shield_dmg_handler, SpellDamagePhase::DEFAULT);
     registerSpellDamageHandler(kGdSpellLineIceShield, &dmg_shield_dmg_handler, SpellDamagePhase::DEFAULT);
