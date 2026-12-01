@@ -40,16 +40,16 @@ sub_effect_handler_ptr get_sub_effect_handler(uint16_t spell_line)
 
 void register_vanilla_sub_effect_handlers()
 {
-    registerSubEffectHandler(kGdSpellLineFireBurst, &elemental_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineIceBurst, &elemental_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineAlmightinessElementalEffect, &elemental_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineEssenceElementalEffect, &elemental_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineFireBurstChained, &elemental_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineIceBurstChained, &elemental_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineFireBallChained, &elemental_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineFireBurst, &fire_burst_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineIceBurst, &ice_burst_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineAlmightinessElementalEffect, &almightiness_elemental_effect_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineEssenceElementalEffect, &essence_elemental_effect_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineFireBurstChained, &fire_burst_chained_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineIceBurstChained, &ice_burst_chained_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineFireBallChained, &fire_ball_chained_sub_effect_handler);
 
-    registerSubEffectHandler(kGdSpellLineRockBulletChained, &elemental_chain_sub_effect_handler);
-    registerSubEffectHandler(kGdSpellLineRockBullet, &elemental_chain_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineRockBulletChained, &rock_bullet_chained_sub_effect_handler);
+    registerSubEffectHandler(kGdSpellLineRockBullet, &rock_bullet_sub_effect_handler);
 
     registerSubEffectHandler(kGdSpellLineHealing, &common_sub_effect_handler);
     registerSubEffectHandler(kGdSpellLineSlowness, &common_sub_effect_handler);
