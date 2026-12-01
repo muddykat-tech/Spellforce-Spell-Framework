@@ -204,7 +204,8 @@ void __thiscall area_slowness_handler(SF_CGdSpell *_this, uint16_t spell_index)
 void __thiscall area_inflexibility_handler(SF_CGdSpell *_this,
                                            uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x22;
+    // debuff family job (0x21, shared with 37/40)
+    _this->active_spell_list[spell_index].spell_job = 0x21;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
@@ -216,7 +217,8 @@ void __thiscall area_weaken_handler(SF_CGdSpell *_this, uint16_t spell_index)
 
 void __thiscall area_plague_handler(SF_CGdSpell *_this, uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x24;
+    // debuff family job (0x21, shared with 37/38)
+    _this->active_spell_list[spell_index].spell_job = 0x21;
     initializeSpellData(_this, spell_index, SPELL_DOUBLE_DAMAGE);
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
@@ -273,7 +275,8 @@ void __thiscall flexibility_handler(SF_CGdSpell *_this, uint16_t spell_index)
 void __thiscall area_flexibility_handler(SF_CGdSpell *_this,
                                          uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x2c;
+    // buff family job (0x29, shared with 49/53)
+    _this->active_spell_list[spell_index].spell_job = 0x29;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
@@ -286,7 +289,8 @@ void __thiscall strength_handler(SF_CGdSpell *_this, uint16_t spell_index)
 
 void __thiscall area_strength_handler(SF_CGdSpell *_this, uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x2e;
+    // buff family job (0x29, shared with 49/51)
+    _this->active_spell_list[spell_index].spell_job = 0x29;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
@@ -375,7 +379,7 @@ void __thiscall disrupt_handler(SF_CGdSpell *_this, uint16_t spell_index)
 
 void __thiscall confuse_handler(SF_CGdSpell *_this, uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = kGdSpellLineConfuse;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobConfuse;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
@@ -438,7 +442,7 @@ void __thiscall invisibility_handler(SF_CGdSpell *_this, uint16_t spell_index)
 
 void __thiscall stone_handler(SF_CGdSpell *_this, uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x10;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobStone;
 }
 
 void __thiscall aura_handler(SF_CGdSpell *_this, uint16_t spell_index)
@@ -598,14 +602,14 @@ void __thiscall wave_handler(SF_CGdSpell *_this, uint16_t spell_index)
 void __thiscall melt_resistance_handler(SF_CGdSpell *_this,
                                         uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x58;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobMeltResistance;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 
 void __thiscall chill_resistance_handler(SF_CGdSpell *_this,
                                          uint16_t spell_index)
 {
-    _this->active_spell_list[spell_index].spell_job = 0x57;
+    _this->active_spell_list[spell_index].spell_job = kGdSpellJobChillResistance;
     initializeSpellData(_this, spell_index, SPELL_TICK_COUNT_AUX);
 }
 

@@ -75,6 +75,8 @@ void __thiscall strength_end_handler(SF_CGdSpell *_this, uint16_t spell_index);
 void __thiscall area_strength_end_handler(SF_CGdSpell *_this,
                                           uint16_t spell_index);
 void __thiscall guard_end_handler(SF_CGdSpell *_this, uint16_t spell_index);
+// DecayArea (17) end - force-end teardown with per-figure undo (vanilla leak)
+void __thiscall decay_area_end_handler(SF_CGdSpell *_this, uint16_t spell_index);
 void __thiscall remove_curse_end_handler(SF_CGdSpell *_this,
                                          uint16_t spell_index);
 void __thiscall regenerate_end_handler(SF_CGdSpell *_this,

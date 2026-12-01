@@ -51,7 +51,31 @@ extern handler_ptr effect_darkness_area_handler;
 extern handler_ptr effect_death_handler;
 extern handler_ptr effect_death_grasp_handler;
 extern handler_ptr effect_decay_handler;
-extern handler_ptr effect_decay2_handler;
+// DecayArea (17) effect - vanilla pointer effect_decay2_handler
+// removed (dead code); job 0x15 is served by the C
+// reimplementation effect_decay_area in sf_spelleffect_handlers.cpp.
+void __thiscall effect_decay_area(SF_CGdSpell *_this, uint16_t spell_index);
+// Shared DecayArea (17) teardown: undo +bonus on every figure still carrying
+// the instance (vanilla self-limiting sweep); defined in
+// sf_spelleffect_handlers.cpp, used by the effect and the refresh /
+// end paths. Single declaration in the header.
+void decay_area_sweep_attached_figures(SF_CGdFigureToolbox *toolbox,
+                                       SF_CGdFigure *figures,
+                                       uint16_t spell_index, int8_t bonus);
+// Area debuff family job (0x21) - mass applicator for SlownessArea (37),
+// InflexibilityArea (38) and PlagueArea (40): one radius sweep (params[0])
+// starts the single-target pair spell (params[1]) on every gated figure
+// from the AoE caster; the job terminates itself (Done) after the sweep.
+void __thiscall aoe_debuff_effect_handler(SF_CGdSpell *_this,
+                                          uint16_t spell_index);
+// Area buff family job (0x29) - mass applicator for QuicknessArea (49),
+// FlexibilityArea (51) and StrengthenArea (53): same contract as the debuff
+// job (radius params[0], pair single params[1], source = AoE caster).
+void __thiscall aoe_buff_effect_handler(SF_CGdSpell *_this,
+                                        uint16_t spell_index);
+// single-target stat lines of the area families (4/34/48/50/52) run on the
+// vanilla engine effects; the area versions are served by the
+// mass-applicator jobs above.
 extern handler_ptr effect_demoralization_handler;
 extern handler_ptr effect_detect_magic_handler;
 extern handler_ptr effect_detect_metal_handler;
@@ -87,12 +111,11 @@ extern handler_ptr effect_fire_resistance_handler;
 extern handler_ptr effect_fireshield1_handler;
 extern handler_ptr effect_fireshield2_handler;
 extern handler_ptr effect_flexibility_handler;
-extern handler_ptr effect_flexibility_area_handler;
 extern handler_ptr effect_fog_handler;
 extern handler_ptr effect_forget_handler;
 extern handler_ptr effect_freeze_handler;
 extern handler_ptr effect_freeze_area_handler;
-extern handler_ptr effect_guard_handler;
+void __thiscall effect_guard(SF_CGdSpell *_this, uint16_t spell_index);
 extern handler_ptr effect_hallow_handler;
 extern handler_ptr effect_healing_handler;
 extern handler_ptr effect_healing_area_handler;
@@ -111,7 +134,6 @@ extern handler_ptr effect_icestrike2_handler;
 extern handler_ptr effect_illuminate_handler;
 extern handler_ptr effect_inability_handler;
 extern handler_ptr effect_inflexibility_handler;
-extern handler_ptr effect_inflexibility_area_handler;
 extern handler_ptr effect_invisibility_handler;
 extern handler_ptr effect_invulnerability_handler;
 extern handler_ptr effect_lifetap_handler;
@@ -129,11 +151,9 @@ extern handler_ptr effect_pain_area_handler;
 extern handler_ptr effect_tower_pain_handler;
 extern handler_ptr effect_pestilence_handler;
 extern handler_ptr effect_petrify_handler;
-extern handler_ptr effect_plague_area_handler;
 extern handler_ptr effect_poison_handler;
 extern handler_ptr effect_cloak_of_nor_handler;
 extern handler_ptr effect_quickness_handler;
-extern handler_ptr effect_quickness_area_handler;
 extern handler_ptr effect_rain_of_fire_handler;
 extern handler_ptr effect_raise_dead_handler;
 extern handler_ptr effect_regenerate_handler;
@@ -153,13 +173,11 @@ extern handler_ptr effect_shock_handler;
 extern handler_ptr effect_shockwave_handler;
 extern handler_ptr effect_slow_fighting_handler;
 extern handler_ptr effect_slowness_handler;
-extern handler_ptr effect_slowness_area_handler;
 extern handler_ptr effect_spark_handler;
 extern handler_ptr effect_stone_handler;
 extern handler_ptr effect_rain_of_stone_handler;
 extern handler_ptr effect_tower_stone_handler;
 extern handler_ptr effect_strength_handler;
-extern handler_ptr effect_strength_area_handler;
 extern handler_ptr effect_suffocation_handler;
 extern handler_ptr effect_suicide_death_handler;
 extern handler_ptr effect_suicide_heal_handler;

@@ -33,6 +33,9 @@
 #include "hooks/sf_level_up_hook.h"
 
 #include "hooks/sf_effect_hook.h"
+#include "hooks/sf_phys_effect_hook.h"
+#include "hooks/sf_projectile_visual_hook.h"
+#include "hooks/sf_template_resolver_hook.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -119,13 +122,14 @@ void initialize_data_hooks()
     DEFINE_FUNCTION(figure, getAggroValue, 0x2b1ab0);
     DEFINE_FUNCTION(figure, setAggroValue, 0x2b6670);
     DEFINE_FUNCTION(figure, isWarrior, 0x1c1510);
-    DEFINE_FUNCTION(figure, getHealersList, 0x2b2870);
-    DEFINE_FUNCTION(figure, disposeHealerList, 0x36436D);
+    DEFINE_FUNCTION(figure, getIncomingSpellList, 0x2b2870);
+    DEFINE_FUNCTION(figure, releaseIncomingSpellList, 0x36436D);
     DEFINE_FUNCTION(figure, getCurrentHealthPercent, 0x2fdeb0);
     DEFINE_FUNCTION(figure, prepareJobTransition, 0x2df6e0);
     DEFINE_FUNCTION(figure, onStartJob, 0x2e2180);
     DEFINE_FUNCTION(figure, setJob, 0x2dee90);
     DEFINE_FUNCTION(figure, setFigureWalkPos, 0x2e3660);
+    DEFINE_FUNCTION(figure, getRace, 0x29B230);
     log_info("| - AI API Hooks");
 
     DEFINE_FUNCTION(ai, getTargetAction, 0x2b2f50);
@@ -164,6 +168,7 @@ void initialize_data_hooks()
     DEFINE_FUNCTION(spell, onSpellRemove, 0x32b310);
     DEFINE_FUNCTION(spell, getSpellLine, 0x32a980);
     DEFINE_FUNCTION(spell, getLeveledSpellID, 0x26de20);
+    DEFINE_FUNCTION(spell, checkRaceIsAnimal, 0x26DA20);
 
     DEFINE_FUNCTION(effect, addEffect, 0x2dc880);
     DEFINE_FUNCTION(effect, setEffectXData, 0x2ddb30);
@@ -180,7 +185,7 @@ void initialize_data_hooks()
     DEFINE_FUNCTION(toolbox, figuresCheckFriendly, 0x2fe953);
     DEFINE_FUNCTION(toolbox, hasSpellOnIt, 0x2fe4ea);
     DEFINE_FUNCTION(toolbox, rescaleLevelStats, 0x2fff48);
-    DEFINE_FUNCTION(toolbox, addSpellToFigure, 0x2f673a);
+    DEFINE_FUNCTION(toolbox, attachSpellToFigure, 0x2f673a);
     DEFINE_FUNCTION(toolbox, getFigureFromWorld, 0x34F160);
     DEFINE_FUNCTION(toolbox, getSpellIndexOfType, 0x2fd939);
     DEFINE_FUNCTION(toolbox, getSpellIndexFromDLL, 0x2fdd90);
@@ -292,8 +297,16 @@ void initialize_data_hooks()
     INCLUDE_FUNCTION(spell, getSpellTags, &getSpellTags);
     INCLUDE_FUNCTION(spell, hasSpellTag, &hasSpellTag);
     INCLUDE_FUNCTION(spell, tryClearCheckSpellsBeforeJob, &tryClearCheckSpellsBeforeJob);
+    INCLUDE_FUNCTION(spell, rollWeaponEnchantEffects, &roll_weapon_enchant_effects);
+    INCLUDE_FUNCTION(spell, addSpellVisualEffect, &addSpellVisualEffect);
+    INCLUDE_FUNCTION(spell, addSpellHitEffect, &addSpellHitEffect);
+    INCLUDE_FUNCTION(spell, addSpellResistedEffect, &addSpellResistedEffect);
+    INCLUDE_FUNCTION(spell, addSpellHitWorldEffect, &addSpellHitWorldEffect);
+    INCLUDE_FUNCTION(spell, addSpellToFigure, &addSpellToFigure);
 
     INCLUDE_FUNCTION(effect, effectXDataExists, &XDataExists);
+    INCLUDE_FUNCTION(effect, getCurrentEffectIndex, &getCurrentEffectIndex);
+    INCLUDE_FUNCTION(effect, cloneEffect, &cloneEffect);
     log_info("| - FigureAPI Wrappers");
     INCLUDE_FUNCTION(figure, addBonusMultToStatistic, &addBonusMultToStatistic);
 
@@ -946,6 +959,12 @@ void initialize_beta_hooks()
 
     log_info("Hooking avatar level up abilities");
     init_avatar_level_hook();
+
+    log_info("Hooking Projectile Visual Anchor");
+    initialize_projectile_visual_hooks();
+
+    log_info("Hooking Template Resolver");
+    initialize_template_resolver_hooks();
 }
 
 /**
