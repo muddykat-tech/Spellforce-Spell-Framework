@@ -1,6 +1,7 @@
 #include "../sf_wrappers.h"
 #include "../../../asi/sf_asi.h"
 #include "sf_vanilla_fix_hook.h"
+#include "sf_splash_screen_hook.h"
 #include "../sf_screens_module.h"
 #define _USE_MATH_DEFINES
 #include <math.h>
@@ -1531,235 +1532,11 @@ SF_String * __thiscall getSpecialFigureName(SF_CGdFigureToolbox *_this, SF_Strin
     return in_string;
 }
 
-typedef struct __attribute__((packed))
-{
-    wchar_t *filename;
-    uint32_t length;
-    uint32_t ukn1;
-    uint32_t ukn2;
-} D_String;
-
-typedef struct __attribute__((packed))
-{
-    void *FILE;
-    void *MOS_FILE;
-} FileWrapper;
-
-
-
 void dump_offsets (CAppSession *_this)
 {
     SF_CGdMain *main = _this->data.CGdMain;
     SF_CGdWorld *world = main->data.CGdWorld;
     log_info("Map name %ls", world->map_name.raw_data);
-}
-
-typedef void (__thiscall *createSplashScreen_ptr)(CAppMenu *_this, CMnuContainer **param_1, SF_String *param_2);
-typedef void *(__thiscall *AC57_Init_ptr)(void *_this, FileWrapper *fileWrapper);
-typedef void (__thiscall *AC57_Dispose_ptr)(void *_this);
-typedef D_String *(__thiscall *DStringConstructor_char_ptr)(D_String *_this, char *source);
-typedef int (__thiscall *FileWrapperOpen_ptr)(FileWrapper *_this, D_String *path, int param_2);
-typedef void (__thiscall *FileWrapperClose_ptr)(FileWrapper *_this);
-typedef void (__thiscall *readMapNameFromSave_ptr)(SF_CGdWorld *_this, void *AC57);
-
-readMapNameFromSave_ptr readMapNameFromSave;
-
-FileWrapperOpen_ptr FileWrapperOpen;
-FileWrapperClose_ptr FileWrapperClose;
-DStringConstructor_char_ptr DStringConstructor_char;
-AC57_Init_ptr AC57_Init;
-AC57_Dispose_ptr AC57_Dispose;
-FileWrapperClose_ptr FileWrapperInit;
-
-createSplashScreen_ptr createSplashScreen;
-
-void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, SF_String *param_2, SF_String *map_name)
-{
-    SF_String screen_name;
-    uiAPI.SFStringConstructor_char(&screen_name, "<Cont>Splash");
-    uiAPI.SFStringDeepCopy(param_2, &screen_name);
-    uiAPI.SFStringDestructor(&screen_name);
-
-    //187 is likely polymorphed version of setControllerName for different class (screen?)
-    uint32_t vfun187_result = uiAPI.setScreenName(_this->CAppMenu_data.splash_screen, param_2);
-    if (vfun187_result)
-    {
-        return;
-    }
-
-    CMnuContainer *some_container = (CMnuContainer *)uiAPI.newOperator(0x340);
-    if (some_container != NULL)
-    {
-        uiAPI.initializeMenuContainer(some_container);
-    }
-    uiAPI.CMnuBaseSetName((CMnuBase *)some_container, param_2);
-
-    SF_String c_bgr;
-    SF_String c_brdr;
-    uiAPI.SFStringConstructor_char(&c_bgr, "");
-    uiAPI.SFStringConstructor_char(&c_brdr, "");
-    uiAPI.setupMenuContainerData(some_container, 0.0, 0.0, 0.0, 0.0, &c_bgr, &c_brdr);
-    uiAPI.SFStringDestructor(&c_brdr);
-    uiAPI.SFStringDestructor(&c_bgr);
-
-    uiAPI.setCanFocus((CMnuBase *)some_container, 0);
-    //black magic, vfunction 182 equivalent pass through using 0x512ef0
-    *(uint32_t *)(&some_container->CMnuContainer_data[0x78]) = 1;
-    //CMnuScreen::AttachControl
-    uiAPI.attachControlToScreen(_this->CAppMenu_data.splash_screen, (CMnuBase *)some_container, 0);
-    *param_1 = some_container;
-
-    CMnuContainer *another_container = (CMnuContainer *)uiAPI.newOperator(0x340);
-    if (another_container != NULL)
-    {
-        uiAPI.initializeMenuContainer(another_container);
-    }
-    SF_String another_cont_name;
-    uiAPI.SFStringConstructor_char(&another_cont_name,"<Cont>IndDisp");
-    uiAPI.CMnuBaseSetName((CMnuBase *)another_container, &another_cont_name);
-    uiAPI.SFStringDestructor(&another_cont_name);
-
-    uint32_t campaign_type = _this->CAppMenu_data.campaign_type;
-
-    char *loading_name = uiAPI.SFStringCMbStr(map_name);
-    const char *matched_msb = find_screen_for_map(loading_name);
-
-    uiAPI.SFStringConstructor_char(&c_brdr, "");
-    if (matched_msb != NULL)
-    {
-        uiAPI.SFStringConstructor_char(&c_bgr, matched_msb);
-    }
-    else
-    {
-        switch (campaign_type)
-        {
-            case 0: uiAPI.SFStringConstructor_char(&c_bgr, "ui_mainmenu_bg_loading_sf1.msb"); break;
-            case 1: uiAPI.SFStringConstructor_char(&c_bgr, "ui_mainmenu_bg_loading_sf1addon01.msb"); break;
-            case 2: uiAPI.SFStringConstructor_char(&c_bgr, "ui_mainmenu_bg_loading_sf1addon02.msb"); break;
-            default: uiAPI.SFStringConstructor_char(&c_bgr, "ui_mainmenu_bg_loading_sf1.msb"); break;
-        }
-    }
-    uiAPI.setupMenuContainerData(another_container, 0.0, 0.0, 0.0, 0.0, &c_bgr, &c_brdr);
-    uiAPI.SFStringDestructor(&c_brdr);
-    uiAPI.SFStringDestructor(&c_bgr);
-
-    uiAPI.setCanFocus((CMnuBase *)another_container, 0);
-    //black magic, vfunction 182 equivalent 0x512ef0
-    *(uint32_t *)(&another_container->CMnuContainer_data[0x78]) = 1;
-    uiAPI.containerAddControl(some_container, (CMnuBase *)another_container, 0, 1, 0);
-
-    CMnuLabel *progress_label = (CMnuLabel *)uiAPI.newOperator(0x368);
-    if (progress_label != NULL)
-    {
-        uiAPI.menuLabelConstructor(progress_label);
-    }
-    _this->CAppMenu_data.progress_label = progress_label;
-    SF_String label_name;
-    uiAPI.SFStringConstructor_char(&label_name, "<Ctrl>lbSplash");
-    uiAPI.CMnuBaseSetName((CMnuBase *)_this->CAppMenu_data.progress_label, &label_name);
-    uiAPI.SFStringDestructor(&label_name);
-
-    SF_String label_data;
-    uiAPI.SFStringConstructor_char(&label_data, "");
-    uiAPI.initMenuElement(_this->CAppMenu_data.progress_label, 308.0, 0.0, 0.0, 0.0, &label_data);
-    uiAPI.SFStringDestructor(&label_data);
-
-    SF_FontStruct *fonts = uiAPI.getFonts();
-    SF_Font *font = uiAPI.getFont(fonts, 7);
-    uiAPI.menuLabelSetFont(_this->CAppMenu_data.progress_label, font);
-    uiAPI.vfunction175(_this->CAppMenu_data.progress_label,1);
-
-    uiAPI.containerAddControl(another_container, (CMnuBase *)_this->CAppMenu_data.progress_label, 0, 1, 0);
-    uiAPI.vfunction12((CMnuBase *)_this->CAppMenu_data.progress_label, 761.0, 1);
-
-    uiAPI.bringToFront(some_container, 0);
-    uiAPI.vfunction163(some_container, 0);
-    //some container vfun163
-
-    //offset 0x148 =1
-    _this->CAppMenu_data.more_data2[0x70] = 1;
-
-}
-
-
-SF_String * getMapFromSave(CAppSession *_this,  char *param_1, int campaign_type)
-{
-    FileWrapper Wrapper;
-    D_String filename;
-    SF_String base_name;
-
-    uiAPI.SFStringConstructor_char(&base_name, param_1);
-    //getSavePath(_this,&save_path,campaign_type);
-    //uiAPI.SFStringConcat(&save_path, &base_name);
-    //uiAPI.SFStringDestructor(&base_name);
-    char *path = uiAPI.SFStringCMbStr(&base_name);
-
-    DStringConstructor_char (&filename, path);
-
-    uiAPI.SFStringDestructor(&base_name);
-    FileWrapperInit(&Wrapper);
-
-    if (FileWrapperOpen(&Wrapper, &filename, 0) != 0)
-    {
-        uint8_t AC57[0x2803c];
-        AC57_Init(AC57, &Wrapper);
-        SF_CGdWorld *temp_world = (SF_CGdWorld *)calloc(0x832341, 1);
-        SF_String *output = (SF_String *)calloc(0x10, 1);
-        uiAPI.SFStringConstructor(output);
-        readMapNameFromSave(temp_world, AC57);
-        uiAPI.SFStringCopy(output, &temp_world->map_name);
-        free(temp_world);
-        FileWrapperClose(&Wrapper);
-        AC57_Dispose(AC57);
-        return output;
-    }
-
-    return NULL;
-}
-
-
-void __thiscall CreateSplashScreen(CAppMenu *_this, CMnuContainer **param_1, SF_String *param_2)
-{
-    CAppSession *session = _this->CAppMenu_data.CAppSession;
-    char *save_path = uiAPI.SFStringCMbStr(&_this->CAppMenu_data.game_info.filename);
-    int campaign_type = _this->CAppMenu_data.campaign_type;
-    wchar_t *test_var = (wchar_t *)(*(uint32_t *)(&session->data.unknwn_data[0xa0]));
-    if (test_var != NULL)
-    {
-        SF_String map_name;
-        uiAPI.SFStringConstructor_wchar(&map_name, test_var);
-        CreateSplashScreenHelper(_this, param_1, param_2, &map_name);
-        uiAPI.SFStringDestructor(&map_name);
-    }
-    else
-    {
-        SF_String *map_name = getMapFromSave(session, save_path, campaign_type);
-        if (map_name != NULL)
-        {
-            CreateSplashScreenHelper(_this, param_1, param_2, map_name);
-            uiAPI.SFStringDestructor(map_name);
-            free(map_name);
-        }
-    }
-
-    //createSplashScreen(_this, param_1, param_2);
-
-}
-
-static void splash_screen_hook()
-{
-    ASI::MemoryRegion mreg(ASI::AddrOf(0x18359f), 5);
-    ASI::BeginRewrite(mreg);
-    *(unsigned char *)(ASI::AddrOf(0x18359f)) = 0xE8;
-    *(int *)(ASI::AddrOf(0x1835a0)) = (int)(&CreateSplashScreen)- ASI::AddrOf((0x1835a4));
-    ASI::EndRewrite(mreg);
-
-    ASI::MemoryRegion mreg2(ASI::AddrOf(0x1856fe), 5);
-    ASI::BeginRewrite(mreg2);
-    *(unsigned char *)(ASI::AddrOf(0x1856fe)) = 0xE8;
-    *(int *)(ASI::AddrOf(0x1856ff)) = (int)(&CreateSplashScreen)- ASI::AddrOf((0x185703));
-    ASI::EndRewrite(mreg2);
-
 }
 
 int32_t __thiscall clamp_stat_bonus (SF_CGdSpell *_this, int32_t current, int32_t required)
@@ -1875,16 +1652,6 @@ void initialize_vanilla_fix_hooks()
 
     onFigureBattleEnd = (onFigureBattleEnd_ptr)(ASI::AddrOf(0x2f471a));
 
-    createSplashScreen = (createSplashScreen_ptr)(ASI::AddrOf(0x18e440));
-    DStringConstructor_char = (DStringConstructor_char_ptr)(ASI::AddrOf(0x176920));
-    FileWrapperOpen = (FileWrapperOpen_ptr)(ASI::AddrOf(0x1e3920));
-    FileWrapperClose = (FileWrapperClose_ptr)(ASI::AddrOf(0x1e2dc0));
-    FileWrapperInit = (FileWrapperClose_ptr)(ASI::AddrOf(0x1e2990));
-    AC57_Init = (AC57_Init_ptr)(ASI::AddrOf(0x386460));
-    AC57_Dispose = (AC57_Dispose_ptr)(ASI::AddrOf(0x3865b0));
-
-    readMapNameFromSave = (readMapNameFromSave_ptr)(ASI::AddrOf(0x2c1f10));
-
     log_info("| - Vanilla Fix Hooks");
     vanilla_fix_lua_addbuilding();
     figure_statistic_hook_current_ac();
@@ -1910,6 +1677,6 @@ void initialize_vanilla_fix_hooks()
     get_race_fix_hook();
     army_size_fix_hook();
     figure_turn_off_battle_mode_hook();
-    splash_screen_hook();
+    initialize_splash_screen_hook();
 
 }

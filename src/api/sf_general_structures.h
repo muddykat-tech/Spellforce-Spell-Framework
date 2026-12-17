@@ -1331,7 +1331,9 @@ typedef struct __attribute__((packed))
 {
     uint8_t padding_start[0x13];
     uint32_t button_ptr;
-    uint8_t padding_end[0x119];
+    uint8_t padding_mid[0x95];        /* 0x17..0xAB */
+    CMnuLabel *internal_labels[2];    /* 0xAC: caption labels created by the button init */
+    uint8_t padding_end[0x7C];        /* 0xB4..0x12F */
 } CMnuButton_data;
 
 typedef struct __attribute__((packed))
@@ -1575,7 +1577,10 @@ typedef struct __attribute__((packed))
     uint8_t unknwn_data[0x78];
     CGdControllerClient *controllerClient;
     SF_CGdMain *CGdMain;
-    uint8_t unknwn_data2[0xa4];
+    uint8_t padding_net[0x0c];    /* 0x80..0x8B */
+    void *CNetMain;               /* 0x8C: net client pointer; raw = data + 4 (vftable), i.e. +0x90 */
+    uint32_t session_state;       /* 0x90: session state machine, 5 = paused; raw = +0x94 */
+    uint8_t unknwn_data3[0x90];   /* 0x94..0x123 */
 } CAppSession_data;
 
 typedef struct __attribute__((packed))
