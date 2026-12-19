@@ -29,8 +29,9 @@ typedef struct __attribute__((packed))
     char start_map[64];       /**< Map name WITHOUT path/extension, e.g. "mycampaign" */
     char tutorial_map[64];    /**< Optional tutorial map. */
     char campaign_folder[64]; /**< Folder for save separation and map loading, e.g. "mycampaign" */
-    char intro_video[64];     /**< Optional: "videos\\myintro" - empty = engine_type
-                                 default. NOT implemented yet (needs CUiVideo replication of PlayCampaignIntroVideo). */
+    char intro_video[64];     /**< Bare video name - played from videos\<name>.bik at new
+                                  campaign start. Empty = engine default intro. Names with
+                                  path separators are rejected (fallback to engine default). */
     char starterkit[128];     /**< Starter kit .des filename, relative to
                                  figure_template\starterkit\. Replaces the whole
                                  "SK_<skill><subskill>.des" name, this will need work to ensure the skill subskill stuff is taken into account.
@@ -62,6 +63,16 @@ typedef SF_String *(__thiscall *getSavePath_real_ptr)(SF_String *_this, int camp
 
 typedef char **(__cdecl *getBasePathString_ptr)(void *out_string_obj);
 
+typedef void (__thiscall *CMnuBaseSetNameString_ptr)(void *_this, SF_String *name);
+typedef void *(__thiscall *CMnuMainGetMnuScreen_ptr)(void *mnu_main);
+typedef void (__thiscall *CMnuContainerCloseMaybe_ptr)(void *container, uint32_t modal_result);
+typedef void (__thiscall *CMnuContainerSetModalEvent_ptr)(void *container, void *event_obj,
+                                                          void *event_fn, void *event_thunk);
+typedef void (__thiscall *CMnuContainerShowModal_ptr)(void *container, char modal_flag,
+                                                      uint32_t param_2);
+typedef void (__thiscall *CUtlCallbackGetEventParts_ptr)(void *callback, void **out_thunk,
+                                                         void **out_obj, void **out_fn);
+
 /**
  * @brief The engine's file existence check, resolved by initialize_campaign_hooks().
  *
@@ -83,6 +94,17 @@ extern void initialize_preparenewgame_rewrite();
 int32_t register_campaign(const SFSF_CampaignDef *def);
 
 void campaign_hook_on_main_menu(CAppMenu *app_menu);
+
+/**
+ * @brief Intro video decision for a new-game start (case 0/2 epilogue).
+ *
+ * Resolves the campaign for the menu's campaign type and either replays the
+ * engine's PlayCampaignIntroVideo (vanilla types, empty/unusable intro_video)
+ * or plays the campaign's own intro video. Vanilla campaigns keep the exact
+ * vanilla flow; custom campaigns additionally close a previously abandoned
+ * modal video before anything else.
+ */
+void sfsf_play_intro_for_menu(CAppMenu *_this);
 
 /** Main-menu button callback - builds and toggles the campaign screen. */
 void __thiscall show_custom_campaign_screen(CMnuSmpButton *_this);

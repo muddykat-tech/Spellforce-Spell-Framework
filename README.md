@@ -140,7 +140,7 @@ SFSF can register custom campaigns from JSON files. Place one `.json` file per c
 | `starterkit` | No | `.des` filename relative to `figure_template\starterkit\`. Replaces the whole skill-derived `SK_<skill><subskill>.des` name, so the kit no longer varies with the player's chosen skills. Leave unset to keep vanilla behaviour. Max 127 characters. |
 | `campaign_name_id` | No | Text ID used for the campaign name in the save header. Defaults to the Order campaign's string. |
 | `avatar_type` | No | Identifies the campaign's saves. Must be in the range 8-23. Defaults to `8 + campaign index`. |
-| `intro_video` | No | Reserved. **Not implemented yet** and currently ignored. |
+| `intro_video` | No | Bare video name only - no paths and no `.bik` extension; the intro plays from `videos\<name>.bik` at new campaign start. The file must exist on disk in the game's `videos\` directory (pak archives are not used for videos). An empty field, a missing file, or a name containing path separators (`\` `/` `:`) or `..` falls back to the engine's default intro (the fallback is logged). Max 63 characters. For example `"intro_video": "intro3"` plays `videos\intro3.bik`. |
 
 ### Rules
 

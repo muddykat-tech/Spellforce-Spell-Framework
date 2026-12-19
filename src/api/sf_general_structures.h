@@ -1606,7 +1606,10 @@ typedef struct __attribute__((packed))
     void *Unknown2;
     uint32_t Callback0[3];
     uint32_t Callback2[3];
-    void *Unknown3;
+    void *intro_video_ptr;    /**< Current campaign intro video (CUiVideo*):
+                                   written by PlayCampaignIntroVideo and the SFSF
+                                   custom intro helper, read and cleared by
+                                   OnIntroVideoFinished. Raw 0x28 (data+0x24). */
     SF_CUiVideoSequence *CUiVideoSequence_ptr;
     SF_CUiVideo *CUiVideo_ptr;
     void *CMnuMain;

@@ -274,7 +274,7 @@ void __thiscall hooked_prepare_new_game(CAppMenu *_this, CUiMenuPreLoad *preload
             }
 
             uiAPI.SFStringDeepCopy(&(_this->CAppMenu_data).pregrame_dotmap_string, &dot_map);
-            s_play_campaign_intro(_this);
+            sfsf_play_intro_for_menu(_this);
             break;
         }
 

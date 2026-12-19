@@ -6,6 +6,7 @@
 #include "../sf_wrappers.h"
 #include "../sf_ui_wrappers.h"
 #include "sf_campaign_hook.h"
+#include "sf_menu_hook.h"
 #include "../sf_hooks.h"
 
 #include "sf_prepare_new_game.h"
@@ -21,6 +22,15 @@ static gameInfoSetMapPathFull_ptr s_gameinfo_set_map_path; // deprecated I think
 static appMenuEnterCampaignFlow_ptr s_enter_campaign_flow;
 
 static videoSequenceStop_ptr s_video_sequence_stop;
+
+/* Engine callees for the custom campaign intro video (resolved in
+ * initialize_campaign_hooks, driven by sfsf_play_intro_for_menu). */
+static CMnuBaseSetNameString_ptr s_set_name;
+static CMnuMainGetMnuScreen_ptr s_get_mnu_screen;
+static CMnuContainerCloseMaybe_ptr s_close_container_maybe;
+static CMnuContainerSetModalEvent_ptr s_set_modal_event;
+static CMnuContainerShowModal_ptr s_show_modal;
+static CUtlCallbackGetEventParts_ptr s_get_event_parts;
 
 static void hook_getsavepath();
 
@@ -45,6 +55,8 @@ typedef void (__thiscall *CUiGameZero_ptr)(void *_this);
 typedef void (__thiscall *CUiGame_009a1fd0_ptr)(void *_this, uint32_t param1);
 typedef void (__thiscall *load_character_preset_ptr)(CAppMenu *_this, SF_String *name, void *AC11);
 typedef SF_String *(__thiscall *getTemplate_ptr)(SF_GameInfo *_this);
+typedef void (__thiscall *cmnuScreenAttachControlSlot_ptr)(void *screen, void *control,
+                                                           uint32_t flag);
 
 static GetDataStorageLocation_ptr s_getDataStorageLocation;
 CMnuBaseFlagGetter_ptr CMnuBaseIsVisible;
@@ -87,6 +99,13 @@ void initialize_campaign_hooks()
     s_enter_campaign_flow   = (appMenuEnterCampaignFlow_ptr)(ASI::AddrOf(0x1936a0));
     s_play_campaign_intro   = (playCampaignIntro_ptr)(ASI::AddrOf(0x181e20));
     s_video_sequence_stop   = (videoSequenceStop_ptr)(ASI::AddrOf(0x3d7b90));
+
+    s_set_name              = (CMnuBaseSetNameString_ptr)(ASI::AddrOf(0x512e30)); /* SetName +0x84 (VA 0x912E30) */
+    s_get_mnu_screen        = (CMnuMainGetMnuScreen_ptr)(ASI::AddrOf(0x537800)); /* GetMnuScreen (VA 0x937800) */
+    s_close_container_maybe = (CMnuContainerCloseMaybe_ptr)(ASI::AddrOf(0x512ab0)); /* slot +0x2D8 (VA 0x912AB0) */
+    s_set_modal_event       = (CMnuContainerSetModalEvent_ptr)(ASI::AddrOf(0x512a90)); /* slot +0x2DC (VA 0x912A90) */
+    s_show_modal            = (CMnuContainerShowModal_ptr)(ASI::AddrOf(0x513dc0)); /* slot +0x2EC (VA 0x913DC0) */
+    s_get_event_parts       = (CUtlCallbackGetEventParts_ptr)(ASI::AddrOf(0x188f60)); /* GetEventParts (VA 0x588F60) */
     s_get_base_path_string  = (getBasePathString_ptr)(ASI::AddrOf(0x61a700));
 
     s_gameinfo_set_avatar_type = (gameInfoSetAvatarType_ptr)(ASI::AddrOf(0x1a1a80));
@@ -967,6 +986,232 @@ void campaign_launch_flow(int32_t campaign_index)
     app_menu->CAppMenu_data.campaign_type = SFSF_CAMPAIGN_TYPE_BASE + campaign_index;
     s_gameinfo_set_avatar_type(&app_menu->CAppMenu_data.game_info, (uint16_t)def->avatar_type);
     s_enter_campaign_flow(app_menu, 1);
+}
+
+/**
+ * @brief What to play for a new-game start of a campaign.
+ */
+typedef enum
+{
+    INTRO_PLAY_ENGINE_DEFAULT, /**< No usable custom intro: vanilla engine behaviour. */
+    INTRO_PLAY_CUSTOM,         /**< Play the campaign's intro_video. */
+    INTRO_PATH_REJECTED        /**< intro_video violates the path policy. */
+} IntroVideoAction;
+
+/* The intro_video field is char[64]: at most 63 path characters + NUL. */
+static const size_t kIntroVideoPathMaxChars = 63;
+
+/* videos are by design inside videos\, owner directive 2026-12-20 */
+static const char kIntroVideoDir[] = "videos\\";
+
+/**
+ * @brief Name policy for intro_video values: non-empty, at most 63 characters
+ *        (the field is char[64]), and no path separators of any kind - the
+ *        video lives strictly inside videos\ by design, so a colon, "..", a
+ *        forward slash or a leading backslash in the name cannot form a valid
+ *        video location and is rejected.
+ */
+static bool intro_video_path_ok(const char *path)
+{
+    if (path == NULL || path[0] == '\0')
+    {
+        return false;
+    }
+    if (strlen(path) > kIntroVideoPathMaxChars)
+    {
+        return false;
+    }
+    if (strchr(path, ':') != NULL || strstr(path, "..") != NULL ||
+        strchr(path, '/') != NULL || strchr(path, '\\') != NULL)
+    {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * @brief Resolves the registered custom campaign for a menu campaign type;
+ *        NULL for vanilla types (0/1/2) and types without a registration.
+ */
+static const SFSF_CampaignDef *campaign_for_type(uint32_t campaign_type)
+{
+    int custom_idx = (int)campaign_type - SFSF_CAMPAIGN_TYPE_BASE;
+    if (custom_idx >= 0 && custom_idx < (int32_t)g_campaign_count)
+    {
+        return &g_campaigns[custom_idx];
+    }
+    return NULL;
+}
+
+/**
+ * @brief Gate decision for a resolved campaign: empty intro_video falls back
+ *        to the engine default, a policy-violating path is rejected, the
+ *        rest plays the custom video.
+ */
+static IntroVideoAction intro_video_action(const SFSF_CampaignDef *custom)
+{
+    if (custom == NULL || custom->intro_video[0] == '\0')
+    {
+        return INTRO_PLAY_ENGINE_DEFAULT;
+    }
+    if (!intro_video_path_ok(custom->intro_video))
+    {
+        return INTRO_PATH_REJECTED;
+    }
+    return INTRO_PLAY_CUSTOM;
+}
+
+/**
+ * @brief Closes a still-attached intro video exactly like the engine's
+ *        OnIntroVideoFinished does: close_container_maybe slot +0x2D8 with
+ *        modal result 1, then clears the pointer (data+0x24, raw 0x28).
+ *
+ * A quit while an intro plays leaves the modal container attached; closing
+ * it unconditionally as the first step keeps every branch clean - the engine
+ * default overwrites the pointer without closing, which would freeze menu
+ * input. A clear pointer makes this a no-op, so starts without a lingering
+ * video behave exactly as before.
+ */
+static void close_current_intro(CAppMenu *_this)
+{
+    SF_CUiVideo *existing = (SF_CUiVideo *)_this->CAppMenu_data.intro_video_ptr;
+    if (existing != NULL)
+    {
+        s_close_container_maybe(existing, 1); /* vanilla OnIntroVideoFinished: close_container_maybe +0x2D8 */
+        _this->CAppMenu_data.intro_video_ptr = NULL;
+    }
+}
+
+/**
+ * @brief Allocates the engine video container and runs the CUiVideo
+ *        constructor for the campaign video name, pre-checking the
+ *        videos\<name>.bik file first (the constructor would silently set
+ *        its "file missing" flag (+0x340) and leave a NULL player otherwise).
+ *
+ * The campaign field holds a bare video name; videos\ is added by the
+ * framework - the video cannot live anywhere else by design.
+ * @return The container, or NULL when videos\<name>.bik does not exist or
+ *         the container allocation fails (logged); NULL never reaches the
+ *         constructor call.
+ */
+static SF_CUiVideo *create_intro_video(const char *name)
+{
+    /* 7 (videos\) + 63 (name) + 4 (.bik) + 1 (NUL) = 75, exact fit. */
+    char bik_path[sizeof(kIntroVideoDir) - 1 + kIntroVideoPathMaxChars + sizeof(".bik")];
+    snprintf(bik_path, sizeof(bik_path), "%s%s.bik", kIntroVideoDir, name);
+    SF_String bik_string;
+    uiAPI.SFStringConstructor_char(&bik_string, bik_path);
+    /* checkFileExists forms its boolean result in AL only (SETNZ BL; MOV AL,BL);
+     * the rest of EAX carries stack/free junk, so mask it off before testing. */
+    bool video_file_exists = (checkFileExists(&bik_string) & 0xFF) != 0;
+    uiAPI.SFStringDestructor(&bik_string);
+    if (!video_file_exists)
+    {
+        log_error("Campaign intro video not found: videos\\%s", name);
+        return NULL;
+    }
+
+    /* 7 (videos\) + 63 (name) + 1 (NUL) */
+    char name_path[sizeof(kIntroVideoDir) + kIntroVideoPathMaxChars];
+    snprintf(name_path, sizeof(name_path), "%s%s", kIntroVideoDir, name);
+    SF_String path_string;
+    uiAPI.SFStringConstructor_char(&path_string, name_path);
+    SF_CUiVideo *video = (SF_CUiVideo *)uiAPI.newOperator(0x348); /* vanilla 0x581E20: operator new(0x348) */
+    if (video == NULL)
+    {
+        log_error("Campaign intro video container allocation failed: videos\\%s", name);
+        uiAPI.SFStringDestructor(&path_string);
+        return NULL;
+    }
+    cuiVideoSequence_constructor(video, &path_string); /* vanilla 0xA18980: CUiVideo ctor appends ".bik" */
+    uiAPI.SFStringDestructor(&path_string);
+    return video;
+}
+
+/**
+ * @brief Attaches the video container to the menu screen and shows it
+ *        modally with the engine's own OnIntroVideoFinished as the modal
+ *        event - the engine stops the video and starts the map on finish.
+ */
+static void show_intro_video_modal(CAppMenu *_this, SF_CUiVideo *video)
+{
+    SF_String controller_name;
+    uiAPI.SFStringConstructor_char(&controller_name, "<Cont>VideoController");
+    s_set_name(video, &controller_name); /* vanilla 0x581F4C-69: SetName slot +0x84 (VA 0x912E30, copy_assignment) */
+    uiAPI.SFStringDestructor(&controller_name);
+    void *screen = s_get_mnu_screen(_this->CAppMenu_data.CMnuMain); /* vanilla 0x937800: GetMnuScreen */
+
+    /* vanilla 0x581F8F: call *0x338(%edx) - the attach slot's callee address
+     * is not identified, so the call stays a vtable call exactly like the engine. */
+    void **screen_vtable = *(void ***)screen;
+    cmnuScreenAttachControlSlot_ptr attach_control =
+        (cmnuScreenAttachControlSlot_ptr)screen_vtable[0x338 / sizeof(void *)];
+    attach_control(screen, video, 1);
+
+    /* Callback object consumed by the modal system: vftable (rdata data, not
+     * code), the CAppMenu this, and the engine's OnIntroVideoFinished fn. */
+    void *callback[3] = {
+        (void *)ASI::AddrOf(0x79257c), /* CUtlCallback1 vftable (VA 0xB9257C) */
+        (void *)_this,
+        (void *)ASI::AddrOf(0x194a80), /* OnIntroVideoFinished (VA 0x594A80) */
+    };
+    void *event_thunk = NULL;
+    void *event_obj = NULL;
+    void *event_fn = NULL;
+    s_get_event_parts(callback, &event_thunk, &event_obj, &event_fn); /* vanilla 0x581FB7: GetEventParts */
+    s_set_modal_event(video, event_obj, event_fn, event_thunk);       /* vanilla 0x581FC1: SetModalEvent slot +0x2DC */
+    s_show_modal(video, 1, 0);                                        /* vanilla 0x581FD0: ShowModal slot +0x2EC */
+}
+
+/**
+ * @brief Plays a custom campaign intro video, replicating the engine's
+ *        PlayCampaignIntroVideo (VA 0x581E20) sequence with the campaign
+ *        path instead of the vanilla literal.
+ *
+ * The allocation is the engine's literal 0x348 (840 bytes) - never
+ * sizeof(SF_CUiVideo), whose model has a dead tail past the allocation edge.
+ * The video pointer is parked in CAppMenu_data right after the constructor
+ * succeeds, at the vanilla position of the sequence (engine step 3) - before
+ * SetName/attach/ShowModal - so the modal system finds the video even if the
+ * show path changes under it.
+ */
+static void play_custom_campaign_intro(CAppMenu *_this, const char *path)
+{
+    SF_CUiVideo *video = create_intro_video(path);
+    if (video == NULL)
+    {
+        s_play_campaign_intro(_this);
+        return;
+    }
+    _this->CAppMenu_data.intro_video_ptr = video; /* vanilla 0x581F38: mov [this+0x28], video (raw 0x28) */
+    log_info("Playing custom campaign intro video: %s", path);
+    show_intro_video_modal(_this, video);
+}
+
+void sfsf_play_intro_for_menu(CAppMenu *_this)
+{
+    close_current_intro(_this);
+    const SFSF_CampaignDef *custom = campaign_for_type(_this->CAppMenu_data.campaign_type);
+    switch (intro_video_action(custom))
+    {
+        case INTRO_PLAY_CUSTOM:
+        {
+            play_custom_campaign_intro(_this, custom->intro_video);
+            break;
+        }
+        case INTRO_PATH_REJECTED:
+        {
+            log_warning("Campaign intro video path rejected: %s", custom->intro_video);
+            s_play_campaign_intro(_this);
+            break;
+        }
+        case INTRO_PLAY_ENGINE_DEFAULT:
+        default:
+        {
+            s_play_campaign_intro(_this);
+            break;
+        }
+    }
 }
 
 /**
