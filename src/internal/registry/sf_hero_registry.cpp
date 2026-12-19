@@ -8,12 +8,13 @@ typedef struct HeroRegistryEntry
 {
     char source[64];
     std::list<HeroGearEntry> gear;
+    uint16_t voice;
 } HeroRegistryEntry;
 
 static std::map<uint16_t, HeroRegistryEntry> s_custom_heroes_map;
 
 void registerHeroGearFromSource(uint16_t creo_id, HeroGearEntry *gear_list, uint8_t list_len,
-                                const char *source)
+                                uint16_t voice, const char *source)
 {
     std::list<HeroGearEntry> gear;
     for (int i = 0; i < list_len; i++)
@@ -28,6 +29,7 @@ void registerHeroGearFromSource(uint16_t creo_id, HeroGearEntry *gear_list, uint
                     creo_id, entry->second.source, source,
                     (unsigned)entry->second.gear.size(), (unsigned)gear.size());
         entry->second.gear = gear;
+        entry->second.voice = voice;
         strncpy(entry->second.source, source, sizeof(entry->second.source) - 1);
         entry->second.source[sizeof(entry->second.source) - 1] = '\0';
         return;
@@ -37,12 +39,13 @@ void registerHeroGearFromSource(uint16_t creo_id, HeroGearEntry *gear_list, uint
     strncpy(new_entry.source, source, sizeof(new_entry.source) - 1);
     new_entry.source[sizeof(new_entry.source) - 1] = '\0';
     new_entry.gear = gear;
+    new_entry.voice = voice;
     s_custom_heroes_map.emplace(creo_id, new_entry);
 }
 
 void registerHeroGear(uint16_t creo_id, HeroGearEntry *gear_list, uint8_t list_len)
 {
-    registerHeroGearFromSource(creo_id, gear_list, list_len, "vanilla");
+    registerHeroGearFromSource(creo_id, gear_list, list_len, 0, "vanilla");
 }
 
 bool getHeroGear(uint16_t creo_id, HeroGearEntry *out_gear_list)
@@ -61,4 +64,22 @@ bool getHeroGear(uint16_t creo_id, HeroGearEntry *out_gear_list)
         return true;
     }
     return false;
+}
+
+uint16_t getHeroVoice(uint16_t creo_id)
+{
+    auto entry = s_custom_heroes_map.find(creo_id);
+    if (entry != s_custom_heroes_map.end())
+    {
+        return entry->second.voice;
+    }
+    return 0;
+}
+
+void for_each_voice_entry(HeroVoiceCallback callback)
+{
+    for (auto &entry : s_custom_heroes_map)
+    {
+        callback(entry.first, entry.second.voice);
+    }
 }

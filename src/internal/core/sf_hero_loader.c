@@ -89,9 +89,19 @@ static HeroFieldKey parse_hero_field_key(const char *json, const jsmntok_t *toke
         return HERO_FIELD_SLOT;
     if (json_token_streq(json, token, "item_id"))
         return HERO_FIELD_ITEM_ID;
+    if (json_token_streq(json, token, "voice"))
+        return HERO_FIELD_VOICE;
     if (json_token_streq(json, token, "gear"))
         return HERO_FIELD_GEAR;
     return HERO_FIELD_UNKNOWN;
+}
+
+// Accepts only numeric JSON primitives (leading '-' or digit); true/false/null
+// are primitives too but are not numbers.
+static bool is_numeric_primitive(const char *json, const jsmntok_t *token)
+{
+    char first = json[token->start];
+    return first == '-' || (first >= '0' && first <= '9');
 }
 
 bool parse_gear_entry(const char *json, const jsmntok_t *tokens, int token_count, int start_index,
@@ -203,6 +213,27 @@ bool parse_hero_from_tokens(const char *json, jsmntok_t *tokens, int token_count
             case HERO_FIELD_CREO:
             {
                 hero->creo_id = jsonint(json, &tokens[current_token_index + 1]);
+                break;
+            }
+            case HERO_FIELD_VOICE:
+            {
+                const jsmntok_t *voice_token = &tokens[current_token_index + 1];
+                if (voice_token->type != JSMN_PRIMITIVE || !is_numeric_primitive(json, voice_token))
+                {
+                    hero->voice_rejected = 1;
+                    break;
+                }
+                int voice_value = jsonint(json, voice_token);
+                if (voice_value < 0 || voice_value > 65535)
+                {
+                    // Out of the u16 range on purpose - no wraparound into a
+                    // bogus voice_set id.
+                    hero->voice_rejected = 1;
+                }
+                else
+                {
+                    hero->voice = (uint16_t)voice_value;
+                }
                 break;
             }
             case HERO_FIELD_GEAR:
