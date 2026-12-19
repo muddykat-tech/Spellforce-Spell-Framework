@@ -136,12 +136,24 @@ bool __thiscall onWoodcutterFinishJob(SF_CGdFigureJobs *_this, uint16_t figure_i
         target_building_type = buildingAPI.getRacialSawmill(race);
         if (target_building_type != 0)
         {
-            uint16_t building_index = _this->CGdFigure->figures[figure_id].building;
-            //NO, there's no invariant here!
-            target_building = buildingAPI.findClosestBuilding(_this->CGdBuildingToolBox,
-                                                              _this->CGdBuilding->buildings[building_index].position,
-                                                              target_building_type,
-                                                              _this->CGdFigure->figures[figure_id].owner, 0x19);
+            uint16_t owner = _this->CGdFigure->figures[figure_id].owner;
+            uint16_t binding = _this->CGdFigure->figures[figure_id].building;
+            uint16_t work_object = toolboxAPI.getFigureXData(_this->CGdFigureToolBox, figure_id,
+                                                             EFFECT_ENTITY_INDEX2);
+            if (work_object != 0 &&
+                work_object < (uint16_t)(sizeof(_this->CGdObject->objects) /
+                                         sizeof(_this->CGdObject->objects[0])))
+            {
+                target_building = buildingAPI.findClosestBuilding(
+                    _this->CGdBuildingToolBox, _this->CGdObject->objects[work_object].pos,
+                    target_building_type, owner, 0x19);
+            }
+            if (target_building == 0 && binding != 0)
+            {
+                target_building = buildingAPI.findClosestBuilding(
+                    _this->CGdBuildingToolBox, _this->CGdBuilding->buildings[binding].position,
+                    target_building_type, owner, 0x19);
+            }
         }
     }
     if (target_building != 0)
@@ -217,14 +229,24 @@ bool __thiscall onMinerFinishJob(SF_CGdFigureJobs *_this, uint16_t figure_id)
             target_building_type = buildingAPI.getRacialSmelter(race);
             if (target_building_type != 0)
             {
-                SF_Coord pos;
-                pos.X = toolboxAPI.getFigureXData(_this->CGdFigureToolBox, figure_id, WORKER_HOST_BUILDING_POS_X);
-                pos.Y = toolboxAPI.getFigureXData(_this->CGdFigureToolBox, figure_id, WORKER_HOST_BUILDING_POS_Y);
-
-                //NO, there's no invariant here!
-                target_building = buildingAPI.findClosestBuilding(_this->CGdBuildingToolBox,
-                                                                  pos, target_building_type,
-                                                                  _this->CGdFigure->figures[figure_id].owner, 0x19);
+                uint16_t owner = _this->CGdFigure->figures[figure_id].owner;
+                uint16_t binding = _this->CGdFigure->figures[figure_id].building;
+                SF_Coord work_point;
+                work_point.X = toolboxAPI.getFigureXData(_this->CGdFigureToolBox, figure_id,
+                                                         WORKER_HOST_BUILDING_POS_X);
+                work_point.Y = toolboxAPI.getFigureXData(_this->CGdFigureToolBox, figure_id,
+                                                         WORKER_HOST_BUILDING_POS_Y);
+                // The miner's work point is already in XData: the JobMinerWork
+                // tick writes the resource position on every iteration, so the
+                // first pass always starts from it.
+                target_building = buildingAPI.findClosestBuilding(
+                    _this->CGdBuildingToolBox, work_point, target_building_type, owner, 0x19);
+                if (target_building == 0 && binding != 0)
+                {
+                    target_building = buildingAPI.findClosestBuilding(
+                        _this->CGdBuildingToolBox, _this->CGdBuilding->buildings[binding].position,
+                        target_building_type, owner, 0x19);
+                }
             }
         }
     }
@@ -294,12 +316,24 @@ bool __thiscall onStoneMinerFinishJob(SF_CGdFigureJobs *_this, uint16_t figure_i
         target_building_type = buildingAPI.getRacialStonecutter(race);
         if (target_building_type != 0)
         {
-            uint16_t building_index = _this->CGdFigure->figures[figure_id].building;
-            //NO, there's no invariant here!
-            target_building = buildingAPI.findClosestBuilding(_this->CGdBuildingToolBox,
-                                                              _this->CGdBuilding->buildings[building_index].position,
-                                                              target_building_type,
-                                                              _this->CGdFigure->figures[figure_id].owner, 0x19);
+            uint16_t owner = _this->CGdFigure->figures[figure_id].owner;
+            uint16_t binding = _this->CGdFigure->figures[figure_id].building;
+            uint16_t work_object = toolboxAPI.getFigureXData(_this->CGdFigureToolBox, figure_id,
+                                                             EFFECT_ENTITY_INDEX2);
+            if (work_object != 0 &&
+                work_object < (uint16_t)(sizeof(_this->CGdObject->objects) /
+                                         sizeof(_this->CGdObject->objects[0])))
+            {
+                target_building = buildingAPI.findClosestBuilding(
+                    _this->CGdBuildingToolBox, _this->CGdObject->objects[work_object].pos,
+                    target_building_type, owner, 0x19);
+            }
+            if (target_building == 0 && binding != 0)
+            {
+                target_building = buildingAPI.findClosestBuilding(
+                    _this->CGdBuildingToolBox, _this->CGdBuilding->buildings[binding].position,
+                    target_building_type, owner, 0x19);
+            }
         }
     }
     if (target_building != 0)
