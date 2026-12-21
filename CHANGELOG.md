@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- The `GdPlayer` API-mirror field `monument_list` is corrected from `uint_list_node` (`uint32_t *first/data/post_last`) to `ushort_list_node` (`uint16_t *`).
 - The pending-heal walk-phase scan counts healers walking to ground-cast healing spells (area/sentinel healing) again: for those casts the walk job carries a world point (entity types 4/5, entity index 0) instead of the patient figure, so the walker is matched by its healing job action alone; a figure target that is not the scanned patient and building/object targets (entity types 2/3) stay excluded.
 - Aura of Fast Walking (spell line 113) applies to non-warrior allies again, vanilla parity; all other allied auras remain warriors-only.
 - The incoming spell list snapshot is owned inside the wrappers: `sumIncomingHealFromList` takes the snapshot internally and releases it exactly once on its single return path, so no caller can leak it (`healing_ai_handler` leaked the snapshot on 2 of 3 paths before the wrappers took over the ownership).
