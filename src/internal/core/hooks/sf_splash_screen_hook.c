@@ -92,7 +92,7 @@ static void sc_arm_for_splash(CAppMenu *menu, CMnuContainer *root, const char *m
     sc_waiting = 0;
     sc_prev_waiting = 0;
     sc_armed = 1;
-    log_info("[splash-continue] L1 armed: msb='%s', SP ok", matched_msb);
+    log_debug(DEBUG_MED, "[splash-continue] L1 armed: msb='%s', SP ok", matched_msb);
 }
 
 sc_tick_out sc_tick(const sc_tick_in *in)
@@ -369,7 +369,7 @@ static void __thiscall sc_on_continue_clicked(CMnuSmpButton *button)
     if (out.disarm)
     {
         sc_disarm();
-        log_info("[splash-continue] L3 clicked -> unpause + disarm");
+        log_debug(DEBUG_MED, "[splash-continue] L3 clicked -> unpause + disarm");
     }
 }
 
@@ -440,7 +440,7 @@ static bool __thiscall sc_busy_predicate(CAppSession *session)
         if (sc_prev_waiting)
         {
             sc_prev_waiting = 0;
-            log_info("[splash-continue] L4 hold released -> vanilla busy");
+            log_debug(DEBUG_MED, "[splash-continue] L4 hold released -> vanilla busy");
         }
         return busy ? true : false;
     }
@@ -460,7 +460,7 @@ static bool __thiscall sc_busy_predicate(CAppSession *session)
         {
             sc_waiting = 1;
             sc_set_pause(session, 1);
-            log_info("[splash-continue] L2 button shown, pause on");
+            log_debug(DEBUG_MED, "[splash-continue] L2 button shown, pause on");
         }
         else
         {
