@@ -373,8 +373,9 @@ static void __thiscall sc_on_continue_clicked(CMnuSmpButton *button)
     }
 }
 
-/* Creates the borderless continue button on the current splash root and
- * colors both caption labels in both state sets. Returns 1 on success. */
+/* Creates the borderless continue button on the current splash root, clears
+ * the button caption and styles btnLabel0 in both state sets. Returns 1 on
+ * success. */
 static int sc_show_continue_button(void)
 {
     const int BUTTON_FONT_INDEX = 7;   /* menu button font (quest book tabs) */
@@ -406,27 +407,22 @@ static int sc_show_continue_button(void)
         return 0;
     }
 
-    for (int i = 0; i < 2; i++)
-    {
-        uiAPI.setLabelColour(sc_button->CMnuButton_data.internal_labels[i],
-                             LABEL_COLOR_R, LABEL_COLOR_G, LABEL_COLOR_B, '\0');
-        uiAPI.setLabelColour(sc_button->CMnuButton_data.internal_labels[i],
-                             LABEL_COLOR_R, LABEL_COLOR_G, LABEL_COLOR_B, '\x01');
-    }
-    /* attachNewButton with all-null meshes leaves the internal labels on a
-     * non-button font; set the quest-list label font explicitly before the text */
+    /* attachNewButton always fills the button caption (drawn black under the
+     * labels); clear it so only the label text is visible */
+    SF_String empty_caption;
+    SF_String *empty_caption_string = g_create_sf_string(&empty_caption, "");
+    uiAPI.setButtonName(sc_button, empty_caption_string);
+    g_destroy_sf_string(empty_caption_string);
+
+    /* attachNewButton with all-null meshes leaves btnLabel0 on a non-button
+     * font and without text; btnLabel1 stays empty and is not drawn */
     SF_FontStruct *fonts = uiAPI.getFonts();
     SF_Font *label_font = uiAPI.getFont(fonts, LABEL_FONT_INDEX);
-    for (int i = 0; i < 2; i++)
-    {
-        uiAPI.menuLabelSetFont(sc_button->CMnuButton_data.internal_labels[i], label_font);
-    }
-    /* attachNewButton with all-null meshes leaves the internal labels without
-     * text; set the caption explicitly after the font switch */
-    for (int i = 0; i < 2; i++)
-    {
-        uiAPI.updateLabelText(sc_button->CMnuButton_data.internal_labels[i], "Click to continue");
-    }
+    CMnuLabel *btn_label0 = sc_button->CMnuButton_data.internal_labels[0];
+    uiAPI.menuLabelSetFont(btn_label0, label_font);
+    uiAPI.updateLabelText(btn_label0, "Click to continue");
+    uiAPI.setLabelColour(btn_label0, LABEL_COLOR_R, LABEL_COLOR_G, LABEL_COLOR_B, '\0');
+    uiAPI.setLabelColour(btn_label0, LABEL_COLOR_R, LABEL_COLOR_G, LABEL_COLOR_B, '\x01');
     return 1;
 }
 
