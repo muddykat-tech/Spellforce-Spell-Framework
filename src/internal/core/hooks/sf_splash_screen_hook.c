@@ -2,8 +2,12 @@
 #include "../../../asi/sf_asi.h"
 #include "sf_splash_screen_hook.h"
 #include "../sf_screens_module.h"
+#include "sf_campaign_hook.h"
 
 #include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <windows.h>
 
 extern UiFunctions uiAPI;
 
@@ -51,6 +55,9 @@ static CMnuSmpButton *sc_button;       /* wait-mode button (NULL until shown) */
 static int sc_armed;                   /* custom screen + SP, waiting for load end */
 static int sc_waiting;                 /* button shown, pause engaged */
 static int sc_prev_waiting;            /* edge latch for the hold-release probe */
+static bool sc_first_load;             /* last armed splash came from the explicit first-load path */
+static DWORD sc_prompt_since;          /* tick stamp taken when the continue button was shown */
+static int sc_last_busy = -1;          /* busy-edge diagnostics latch; -1 = nothing seen yet */
 
 typedef void (__thiscall *set_pause_mode_ptr)(CAppSession *_this, int pause_mode);
 typedef int (__thiscall *net_query_ptr)(void *net_main);
@@ -82,6 +89,17 @@ static void sc_reset_for_new_load(void)
     sc_session = NULL;
 }
 
+/* Releases the wait pause before the state clear; the session pointer must
+ * be captured before sc_reset_for_new_load() nulls it. */
+static void sc_unpause_if_waiting(void)
+{
+    if (sc_waiting && sc_session != NULL)
+    {
+        sc_set_pause(sc_session, 0);
+        log_debug(DEBUG_LOW, "[splash-continue] wait pause released before reset");
+    }
+}
+
 /* Arms the wait-for-click machinery for a freshly created custom splash. */
 static void sc_arm_for_splash(CAppMenu *menu, CMnuContainer *root, const char *matched_msb)
 {
@@ -92,7 +110,8 @@ static void sc_arm_for_splash(CAppMenu *menu, CMnuContainer *root, const char *m
     sc_waiting = 0;
     sc_prev_waiting = 0;
     sc_armed = 1;
-    log_debug(DEBUG_MED, "[splash-continue] L1 armed: msb='%s', SP ok", matched_msb);
+    log_debug(DEBUG_MED, "[splash-continue] L1 armed: msb='%s', first=%d, mode=%d", matched_msb,
+              (int)sc_first_load, (int)menu->CAppMenu_data.game_info.start_mode);
 }
 
 sc_tick_out sc_tick(const sc_tick_in *in)
@@ -142,6 +161,18 @@ int sc_should_arm(int matched, int start_mode, int is_coop)
     return matched != 0 && !is_multiplayer;
 }
 
+/* A direct campaign start without the tutorial also uses mode 2; only the
+ * explicit first-load path may arm through it. */
+static int sc_should_arm_for_load(int matched, int start_mode, int is_coop,
+                                  bool explicit_campaign_start)
+{
+    if (explicit_campaign_start && start_mode == 2)
+    {
+        return matched && !is_coop;
+    }
+    return sc_should_arm(matched, start_mode, is_coop);
+}
+
 int sc_vanilla_busy(uint32_t session_state, int mp_mode, int mp_gate_zero)
 {
     int busy = (session_state == 1) || (session_state == 2);
@@ -152,6 +183,43 @@ int sc_vanilla_busy(uint32_t session_state, int mp_mode, int mp_gate_zero)
     return busy;
 }
 
+/* Reuses the campaign registry: a path is a campaign start only when it is
+ * exactly map\<campaign_folder>\<start_map>.map of a registered custom campaign. */
+static bool is_campaign_start_map(uint32_t campaign_type, const char *path)
+{
+    if (path == NULL || campaign_type < SFSF_CAMPAIGN_TYPE_BASE)
+    {
+        return false;
+    }
+    int32_t custom_idx = (int32_t)campaign_type - SFSF_CAMPAIGN_TYPE_BASE;
+    if (custom_idx < 0 || custom_idx >= (int32_t)g_campaign_count)
+    {
+        return false;
+    }
+    char expected[160];   /* map\ + folder(63) + \ + map(63) + .map + NUL */
+    snprintf(expected, sizeof(expected), "map\\%s\\%s.map",
+             g_campaigns[custom_idx].campaign_folder,
+             g_campaigns[custom_idx].start_map);
+    return _stricmp(path, expected) == 0;
+}
+
+/* Defensive barrier for the art fallback: never reinterpret a path that is
+ * not a map file (a save filename never carries this extension). */
+static bool sfi_ends_with_map_ext(const char *path)
+{
+    const size_t MAP_EXT_LEN = 4; /* strlen(".map") */
+    if (path == NULL)
+    {
+        return false;
+    }
+    size_t len = strlen(path);
+    if (len < MAP_EXT_LEN)
+    {
+        return false;
+    }
+    return _stricmp(path + len - MAP_EXT_LEN, ".map") == 0;
+}
+
 /* Buffer size covering the map-name slot the engine writes into a save
  * world; the whole world object is not hydrated for a single name. */
 static size_t sc_mapname_holder_size(void)
@@ -159,10 +227,18 @@ static size_t sc_mapname_holder_size(void)
     return offsetof(SF_CGdWorld, map_name) + sizeof(SF_String);
 }
 
-static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, SF_String *param_2, SF_String *map_name)
+/* A live armed splash may be reused only when the same menu still owns the
+ * same root container and the engine splash flag is active. */
+static bool sc_splash_reused(int armed, int menu_matches, const CMnuContainer *saved_root,
+                             const CMnuContainer *current_root, int splash_flag)
 {
-    sc_reset_for_new_load();
+    return armed && menu_matches && saved_root != NULL &&
+           saved_root == current_root && splash_flag != 0;
+}
 
+static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, SF_String *param_2,
+                                      SF_String *map_name, bool explicit_campaign_start)
+{
     SF_String screen_name;
     uiAPI.SFStringConstructor_char(&screen_name, "<Cont>Splash");
     uiAPI.SFStringDeepCopy(param_2, &screen_name);
@@ -172,8 +248,25 @@ static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, 
     uint32_t vfun187_result = uiAPI.setScreenName(_this->CAppMenu_data.splash_screen, param_2);
     if (vfun187_result)
     {
+        if (sc_splash_reused(sc_armed, sc_menu == _this, sc_saved_root,
+                             _this->CAppMenu_data.someContainer_0xcc,
+                             _this->CAppMenu_data.more_data2[0x70]))
+        {
+            log_debug(DEBUG_LOW, "[splash-continue] Existing splash reused, keeping wait");
+            return;
+        }
+        sc_unpause_if_waiting();
+        sc_reset_for_new_load();
         return;
     }
+    if (sc_armed)
+    {
+        log_debug(DEBUG_MED, "[splash-continue] A new splash replaced the previous wait");
+    }
+    sc_unpause_if_waiting();
+    sc_reset_for_new_load();
+    sc_first_load = false;
+    sc_last_busy = -1;
 
     CMnuContainer *some_container = (CMnuContainer *)uiAPI.newOperator(0x340);
     if (some_container != NULL)
@@ -211,6 +304,21 @@ static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, 
 
     char *loading_name = uiAPI.SFStringCMbStr(map_name);
     const char *matched_msb = find_screen_for_map(loading_name);
+
+    if (matched_msb == NULL && campaign_type >= SFSF_CAMPAIGN_TYPE_BASE)
+    {
+        const char *path = uiAPI.SFStringCMbStr(&_this->CAppMenu_data.game_info.filename);
+        if (path != NULL && is_campaign_start_map((uint32_t)campaign_type, path) &&
+            sfi_ends_with_map_ext(path))
+        {
+            matched_msb = find_screen_for_map(path);
+        }
+    }
+    if (campaign_type >= SFSF_CAMPAIGN_TYPE_BASE)
+    {
+        log_debug(DEBUG_MED, "[campaign-start] Selected screen: %s",
+                  matched_msb ? matched_msb : "default");
+    }
 
     uiAPI.SFStringConstructor_char(&c_brdr, "");
     if (matched_msb != NULL)
@@ -267,9 +375,10 @@ static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, 
     //offset 0x148 =1
     _this->CAppMenu_data.more_data2[0x70] = 1;
 
-    if (sc_should_arm(matched_msb != NULL, _this->CAppMenu_data.game_info.start_mode,
-                      _this->CAppMenu_data.game_info.is_coop))
+    if (sc_should_arm_for_load(matched_msb != NULL, _this->CAppMenu_data.game_info.start_mode,
+                               _this->CAppMenu_data.game_info.is_coop, explicit_campaign_start))
     {
+        sc_first_load = explicit_campaign_start;
         sc_arm_for_splash(_this, some_container, matched_msb);
     }
 }
@@ -317,11 +426,19 @@ static void __thiscall CreateSplashScreen(CAppMenu *_this, CMnuContainer **param
     char *save_path = uiAPI.SFStringCMbStr(&_this->CAppMenu_data.game_info.filename);
     int campaign_type = _this->CAppMenu_data.campaign_type;
     wchar_t *test_var = (wchar_t *)(*(uint32_t *)(&session->data.unknwn_data[0xa0]));
+    const bool initial = is_campaign_start_map((uint32_t)campaign_type, save_path);
+    if (initial && (test_var == NULL || *test_var == 0) && find_screen_for_map(save_path))
+    {
+        log_debug(DEBUG_LOW, "[campaign-start] Loading screen from campaign start path");
+        CreateSplashScreenHelper(_this, param_1, param_2,
+                                 &_this->CAppMenu_data.game_info.filename, true);
+        return;
+    }
     if (test_var != NULL)
     {
         SF_String map_name;
         uiAPI.SFStringConstructor_wchar(&map_name, test_var);
-        CreateSplashScreenHelper(_this, param_1, param_2, &map_name);
+        CreateSplashScreenHelper(_this, param_1, param_2, &map_name, false);
         uiAPI.SFStringDestructor(&map_name);
     }
     else
@@ -329,7 +446,7 @@ static void __thiscall CreateSplashScreen(CAppMenu *_this, CMnuContainer **param
         SF_String *map_name = getMapFromSave(session, save_path, campaign_type);
         if (map_name != NULL)
         {
-            CreateSplashScreenHelper(_this, param_1, param_2, map_name);
+            CreateSplashScreenHelper(_this, param_1, param_2, map_name, false);
             uiAPI.SFStringDestructor(map_name);
             free(map_name);
         }
@@ -355,9 +472,24 @@ static void splash_screen_hook()
 
 }
 
+/* Grace window absorbing mouse input carried over from the intro click. */
+static const DWORD SC_FIRST_INPUT_GRACE_MS = 400;
+
+/* Guards against carried-over input on the explicit first load; not a timed
+ * auto-continue. */
+static bool sc_accept_input(bool initial, DWORD elapsed)
+{
+    return !initial || elapsed >= SC_FIRST_INPUT_GRACE_MS;
+}
+
 static void __thiscall sc_on_continue_clicked(CMnuSmpButton *button)
 {
     (void)button;
+    if (sc_waiting && !sc_accept_input(sc_first_load, GetTickCount() - sc_prompt_since))
+    {
+        log_debug(DEBUG_LOW, "[campaign-start] Ignored input during first 400 ms");
+        return;
+    }
     sc_click_in click_in = { sc_waiting };
     sc_click_out out = sc_on_click(&click_in);
     /* No explicit Hide: the button is a child of the splash root and goes
@@ -389,7 +521,7 @@ static int sc_show_continue_button(void)
     const float LABEL_COLOR_G = 0.882f;
     const float LABEL_COLOR_B = 0.592f;
     char mesh_none[1] = "";
-    char button_label[32] = "Click to continue";
+    char button_label[32] = "Click here to continue";
 
     sc_button = uiAPI.attachNewButton(sc_menu->CAppMenu_data.someContainer_0xcc,
                                       mesh_none, mesh_none, mesh_none, mesh_none,
@@ -445,6 +577,15 @@ static bool __thiscall sc_busy_predicate(CAppSession *session)
         return busy ? true : false;
     }
 
+    if (sc_last_busy != busy)
+    {
+        sc_last_busy = busy;
+        log_debug(DEBUG_MED, "[splash-continue] busy=%d state=%d active=%d rootMatches=%d", busy,
+                  (int)session->data.session_state,
+                  (int)sc_menu->CAppMenu_data.more_data2[0x70],
+                  (int)(sc_saved_root == sc_menu->CAppMenu_data.someContainer_0xcc));
+    }
+
     sc_tick_in in = { busy, sc_armed, sc_waiting,
                       (int)sc_menu->CAppMenu_data.more_data2[0x70],
                       sc_menu->CAppMenu_data.someContainer_0xcc, sc_saved_root };
@@ -458,6 +599,7 @@ static bool __thiscall sc_busy_predicate(CAppSession *session)
     {
         if (sc_show_continue_button())
         {
+            sc_prompt_since = GetTickCount();
             sc_waiting = 1;
             sc_set_pause(session, 1);
             log_debug(DEBUG_MED, "[splash-continue] L2 button shown, pause on");
