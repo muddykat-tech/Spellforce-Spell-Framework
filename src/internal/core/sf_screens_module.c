@@ -72,6 +72,12 @@ static bool screen_mesh_exists(const char *msb_file)
  */
 static bool accept_screen_entry(const ScreenEntry *entry)
 {
+    if (entry->parse_error[0] != '\0')
+    {
+        report_mod_error(g_screens_mod, "screens.json: %s", entry->parse_error);
+        return false;
+    }
+
     if (entry->map_name[0] == '\0' || entry->msb_file[0] == '\0')
     {
         report_mod_error(g_screens_mod, "screens.json: entry with an empty map name or mesh name");
@@ -153,7 +159,12 @@ void initialize_screens_module()
     log_info("| - %d loading screen(s) registered, %d rejected", s_screen_entry_count, rejected);
 }
 
-const char *find_screen_for_map(const char *map_name)
+/**
+ * @brief Shared matcher: lower-cases the name, strips path, extension and the
+ *        leading "NNN_" prefix, then looks the key up in the live table.
+ * @return The matched entry, or NULL for the default screen.
+ */
+static const ScreenEntry *find_matching_entry(const char *map_name)
 {
     if (map_name == NULL || s_screen_entry_count == 0)
     {
@@ -195,11 +206,22 @@ const char *find_screen_for_map(const char *map_name)
     {
         if (strcmp(s_screen_entries[i].map_name, extracted) == 0)
         {
-            return s_screen_entries[i].msb_file;
+            return &s_screen_entries[i];
         }
     }
 
     return NULL;
+}
+
+const char *find_screen_for_map(const char *map_name)
+{
+    const ScreenEntry *entry = find_matching_entry(map_name);
+    return (entry != NULL) ? entry->msb_file : NULL;
+}
+
+const ScreenEntry *find_screen_entry_for_map(const char *map_name)
+{
+    return find_matching_entry(map_name);
 }
 
 /** @} */

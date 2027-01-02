@@ -2,7 +2,10 @@
 #include "../../../asi/sf_asi.h"
 #include "sf_splash_screen_hook.h"
 #include "../sf_screens_module.h"
+#include "../sf_screens_loader.h"
+#include "sf_menu_hook.h"
 #include "sf_campaign_hook.h"
+#include "../sf_ui_wrappers.h"
 
 #include <stdlib.h>
 #include <stdio.h>
@@ -10,6 +13,202 @@
 #include <windows.h>
 
 extern UiFunctions uiAPI;
+
+typedef void (__thiscall *GetTextById_ptr)(void *_this, uint16_t text_id, SF_String *out_string);
+extern GetTextById_ptr GetTextById; /* defined in sf_vanilla_fix_hook.c */
+extern uint32_t g_UiDbProxy;        /* captured by sf_menu_hook.c */
+
+/* Engine marks a failed Strings lookup with this substring. */
+static const char SC_TEXT_MISS_MARKER[] = "<has no entry>";
+
+/* Returns 1 when the text carries the engine miss marker. NULL/empty input
+ * returns 0 (no marker). */
+int sc_text_lookup_failed(const char *text)
+{
+    if (text == NULL || text[0] == '\0')
+    {
+        return 0;
+    }
+    return strstr(text, SC_TEXT_MISS_MARKER) != NULL;
+}
+
+/* Joins paragraphs with blank lines between them ("\n\n"). Writes at most
+ * out_size bytes including the terminator. Returns 0 when count <= 0 (nothing
+ * written), 1 when the result fits, 2 when truncated (defensive branch; with
+ * the sized buffers of the render path status 2 is unreachable). */
+int sc_join_paragraphs(char *out, size_t out_size, const char *const *paragraphs, int count)
+{
+    if (count <= 0)
+    {
+        return 0;
+    }
+
+    size_t used = 0;
+    for (int i = 0; i < count; i++)
+    {
+        const char *paragraph =
+            (paragraphs != NULL && paragraphs[i] != NULL) ? paragraphs[i] : "";
+        size_t length = strlen(paragraph);
+        size_t separator_length = (i > 0) ? 2 : 0;
+        if (used + separator_length + length >= out_size)
+        {
+            /* Caller buffers are sized for the record caps, so truncation is
+             * a defensive branch only. */
+            if (out_size > 0)
+            {
+                out[out_size - 1] = '\0';
+            }
+            return 2;
+        }
+        if (separator_length > 0)
+        {
+            out[used++] = '\n';
+            out[used++] = '\n';
+        }
+        memcpy(out + used, paragraph, length);
+        used += length;
+    }
+    out[used] = '\0';
+    return 1;
+}
+
+/* Fetches one Strings record through the UI DB proxy into out (NUL-terminated,
+ * truncated to out_size). Returns 0 when no proxy is captured, the record is
+ * empty or missing (engine marker). */
+static int sc_fetch_text(uint16_t text_id, char *out, size_t out_size)
+{
+    SF_String text;
+    if (g_UiDbProxy == 0)
+    {
+        return 0;
+    }
+
+    uiAPI.SFStringConstructor(&text);
+    GetTextById((void *)g_UiDbProxy, text_id, &text);
+
+    int ok = (text.str_length != 0);
+    char *raw = ok ? uiAPI.SFStringCMbStr(&text) : NULL;
+    ok = (raw != NULL) && !sc_text_lookup_failed(raw);
+    if (ok)
+    {
+        size_t length = strlen(raw);
+        if (length > out_size - 1)
+        {
+            length = out_size - 1;
+        }
+        memcpy(out, raw, length);
+        out[length] = '\0';
+    }
+    uiAPI.SFStringDestructor(&text);
+    return ok;
+}
+
+/* Nameless value constants: geometry is calibrated by smoke, not configurable. */
+static const int TEXT_TITLE_FONT = 7;    /* neg group: dark text on gold */
+static const int TEXT_DESC_FONT = 8;     /* base+outline: "Click to continue" look */
+static const int TEXT_TITLE_ALIGN = 0xa; /* centered text block (attachLabel override) */
+static const int TEXT_DESC_ALIGN = 7;    /* left-aligned: attachLabel default flag */
+static const uint16_t LABEL_WRAP_BY_WIDTH = 0x4; /* CMnuLabel state-word bit */
+
+/* Engine UI rect space, resolution-independent - the engine scales it to
+ * the actual screen. */
+static const int UI_SPACE_W = 1024;
+static const int UI_SPACE_H = 768;
+
+/* Art template ratios, measured 2027-01-02; each rect is the basis times its
+ * ratio, rounded to the calibrated pixel. */
+static const float TEXT_TITLE_X_RATIO = 0.0352f;     /* 36 / 1024 */
+static const float TEXT_TITLE_Y_RATIO = 0.0755f;     /* 58 / 768 */
+static const float TEXT_TITLE_W_RATIO = 0.9375f;     /* 960 / 1024 */
+static const float TEXT_TITLE_H_RATIO = 0.0625f;     /* 48 / 768 */
+static const float TEXT_DESC_LEFT_RATIO = 0.09375f;  /* 96 / 1024 */
+static const float TEXT_DESC_Y_RATIO = 0.7161f;      /* 550 / 768 */
+static const float TEXT_DESC_WIDTH_RATIO = 0.8447f;  /* 865 / 1024 */
+static const float TEXT_DESC_H_RATIO = 0.2552f;      /* 196 / 768 */
+
+/* Renders the GameData map title and description on the splash background;
+ * both labels die with the splash tree (no manual cleanup). */
+static void sc_render_map_text_labels(CMnuContainer *bg_container, const ScreenEntry *entry)
+{
+    char title_buffer[SCREEN_TEXT_RECORD_MAX + 1];
+    char description_buffer[SCREEN_MAX_DESCRIPTION_COUNT * SCREEN_TEXT_RECORD_MAX +
+                            (SCREEN_MAX_DESCRIPTION_COUNT - 1) * 2 + 1];
+
+    /* Vanilla map (no match) or no parent: no labels at all. */
+    if (bg_container == NULL || entry == NULL)
+    {
+        return;
+    }
+    /* Both lookups need the UI DB proxy; without it the labels are skipped. */
+    if (g_UiDbProxy == 0)
+    {
+        log_warning("loading screen text: UI DB proxy not captured, labels skipped");
+        return;
+    }
+
+    char empty_text[1] = "";
+
+    if (entry->title_id != 0)
+    {
+        if (sc_fetch_text(entry->title_id, title_buffer, sizeof(title_buffer)))
+        {
+            CMnuLabel *label = uiAPI.attachLabel(NULL, bg_container, empty_text, TEXT_TITLE_FONT,
+                                                 (int)(UI_SPACE_W * TEXT_TITLE_X_RATIO + 0.5f),
+                                                 (int)(UI_SPACE_H * TEXT_TITLE_Y_RATIO + 0.5f),
+                                                 (int)(UI_SPACE_W * TEXT_TITLE_W_RATIO + 0.5f),
+                                                 (int)(UI_SPACE_H * TEXT_TITLE_H_RATIO + 0.5f));
+            g_set_label_flags(label, TEXT_TITLE_ALIGN); /* centered text block */
+            label->CMnuLabel_data.label_state_flags |= LABEL_WRAP_BY_WIDTH;
+            uiAPI.vfunction12((CMnuBase *)label, (int)(UI_SPACE_H * TEXT_TITLE_Y_RATIO + 0.5f), 1);
+            /* No tint: the neg font renders dark glyphs under the label
+             * default white tint (vanilla splash label pattern); a black tint
+             * blends to no-op and hides the text. */
+            uiAPI.updateLabelText(label, title_buffer);
+        }
+        else
+        {
+            log_warning("loading screen text: record %u not found (title, entry \"%s\")",
+                        (unsigned)entry->title_id, entry->map_name);
+        }
+    }
+
+    if (entry->description_id != 0)
+    {
+        char paragraphs_text[SCREEN_MAX_DESCRIPTION_COUNT][SCREEN_TEXT_RECORD_MAX + 1];
+        const char *paragraphs[SCREEN_MAX_DESCRIPTION_COUNT];
+        int count = entry->description_count;
+        int found = 0;
+        for (int i = 0; i < count; i++)
+        {
+            /* Render until the first missing record: paragraphs found before
+             * it are joined and shown. */
+            if (!sc_fetch_text((uint16_t)(entry->description_id + i),
+                               paragraphs_text[found], sizeof(paragraphs_text[found])))
+            {
+                log_warning("loading screen text: record %u not found (description, entry \"%s\")",
+                            (unsigned)(entry->description_id + i), entry->map_name);
+                break;
+            }
+            paragraphs[found] = paragraphs_text[found];
+            found++;
+        }
+        if (found > 0 && sc_join_paragraphs(description_buffer, sizeof(description_buffer),
+                                            paragraphs, found) != 0)
+        {
+            CMnuLabel *label = uiAPI.attachLabel(NULL, bg_container, empty_text, TEXT_DESC_FONT,
+                                                 (int)(UI_SPACE_W * TEXT_DESC_LEFT_RATIO + 0.5f),
+                                                 (int)(UI_SPACE_H * TEXT_DESC_Y_RATIO + 0.5f),
+                                                 (int)(UI_SPACE_W * TEXT_DESC_WIDTH_RATIO + 0.5f),
+                                                 (int)(UI_SPACE_H * TEXT_DESC_H_RATIO + 0.5f));
+            g_set_label_flags(label, TEXT_DESC_ALIGN); /* left-aligned text block */
+            uiAPI.vfunction12((CMnuBase *)label, (int)(UI_SPACE_H * TEXT_DESC_Y_RATIO + 0.5f), 1);
+            /* Native word-wrap by label width; OR keeps engine-set state bits. */
+            label->CMnuLabel_data.label_state_flags |= LABEL_WRAP_BY_WIDTH;
+            apply_label_colour(label, 1.0f, 0.882f, 0.592f);
+            uiAPI.updateLabelText(label, description_buffer);
+        }
+    }
+}
 
 /* Splash contour relocated from sf_vanilla_fix_hook.c; function bodies are
  * kept verbatim apart from the static storage class. */
@@ -303,7 +502,8 @@ static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, 
     uint32_t campaign_type = _this->CAppMenu_data.campaign_type;
 
     char *loading_name = uiAPI.SFStringCMbStr(map_name);
-    const char *matched_msb = find_screen_for_map(loading_name);
+    const ScreenEntry *matched_entry = find_screen_entry_for_map(loading_name);
+    const char *matched_msb = (matched_entry != NULL) ? matched_entry->msb_file : NULL;
 
     if (matched_msb == NULL && campaign_type >= SFSF_CAMPAIGN_TYPE_BASE)
     {
@@ -311,7 +511,8 @@ static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, 
         if (path != NULL && is_campaign_start_map((uint32_t)campaign_type, path) &&
             sfi_ends_with_map_ext(path))
         {
-            matched_msb = find_screen_for_map(path);
+            matched_entry = find_screen_entry_for_map(path);
+            matched_msb = (matched_entry != NULL) ? matched_entry->msb_file : NULL;
         }
     }
     if (campaign_type >= SFSF_CAMPAIGN_TYPE_BASE)
@@ -367,6 +568,8 @@ static void CreateSplashScreenHelper (CAppMenu *_this, CMnuContainer **param_1, 
 
     uiAPI.containerAddControl(another_container, (CMnuBase *)_this->CAppMenu_data.progress_label, 0, 1, 0);
     uiAPI.vfunction12((CMnuBase *)_this->CAppMenu_data.progress_label, 761.0, 1);
+
+    sc_render_map_text_labels(another_container, matched_entry);
 
     uiAPI.bringToFront(some_container, 0);
     uiAPI.vfunction163(some_container, 0);

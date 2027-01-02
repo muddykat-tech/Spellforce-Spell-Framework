@@ -1312,12 +1312,24 @@ typedef struct __attribute__((packed))
     uint8_t unknown_data2[0xcc];
 } CUiOption;
 
+/** Label-specific block behind CMnuBase+CMnuVisControl (absolute 0x2A8). */
+typedef struct __attribute__((packed))
+{
+    uint8_t  unknown_0x000[0x1C];        /* unmapped gap */
+    SF_Font *field7_0x1c;                /* font slot saved by the label constructor */
+    uint8_t  unknown_0x020[0x1C];        /* unmapped gap */
+    uint16_t label_state_flags;          /* label+0x2E4: bit 0x4 = word-wrap by label width */
+    uint8_t  unknown_0x03E[0x2];         /* unmapped gap */
+    uint8_t  field16_0x40[4];            /* start of the embedded text object */
+    uint8_t  unknown_0x044[0x7C];        /* unmapped gap */
+} CMnuLabel_data;
+
 struct __attribute__((packed)) CMnuLabel
 {
     uint32_t vftablePTR;
     CMnuBase_data CMnuBase_data;
     uint8_t CMnuVisControl_data[0x9C];
-    uint8_t CMnuLabel_data[0xc0];
+    CMnuLabel_data CMnuLabel_data;
 };
 
 typedef struct __attribute__((packed))
@@ -1590,13 +1602,21 @@ typedef struct __attribute__((packed))
 } CAppSession;
 
 
+/** Screen-specific block behind CMnuBase+CMnuVisControl+CMnuContainer (absolute 0x340). */
+typedef struct __attribute__((packed))
+{
+    uint8_t  unknown_0x000[0x428];        /* unmapped gap */
+    float    design_width;                /* vfunction12 scale divisor, 800.0f at runtime; label rects use the separate 1024-unit UI space */
+    uint8_t  unknown_0x42C[0x4C8 - 0x42C]; /* unmapped gap */
+} CMnuScreen_data;
+
 typedef struct __attribute__((packed))
 {
     uint32_t vftable_ptr;
     CMnuBase_data CMnuBase_data;
     uint8_t CMnuVisControl_data[0x9c];
     uint8_t CMnuContainer_data[0x98];
-    uint8_t CMnuScreen_data[0x4c8];
+    CMnuScreen_data CMnuScreen_data;
 } CMnuScreen;
 
 typedef struct __attribute__((packed))
