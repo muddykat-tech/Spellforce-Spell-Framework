@@ -94,46 +94,90 @@ getTextString_ptr getTextString;
 onFigureBattleEnd_ptr onFigureBattleEnd;
 
 
-bool __thiscall get_salvo_target_list (SF_CGdFigureJobs *_this, SF_CGdTargetData *source, SF_CGdTargetData *target,
-                                       uint32_t angle, uint16_t *ranges, uint32_t target_count,
-                                       ushort_list_node *output)
+/**
+ * get_angle_between - Angle between the lines from one position to two others
+ *
+ * Rounded to whole degrees, so that the last bits of a double never decide and
+ * all players of a multiplayer game agree.
+ *
+ * Return: 0 - 180
+ */
+static uint32_t get_angle_between(SF_Coord from, SF_Coord pos_a, SF_Coord pos_b)
+{
+    double angle_a = atan2((double)pos_a.Y - from.Y, (double)pos_a.X - from.X);
+    double angle_b = atan2((double)pos_b.Y - from.Y, (double)pos_b.X - from.X);
+    double angle = fabs(angle_a - angle_b) * 180.0 / M_PI;
+
+    if (angle > 180.0)
+    {
+        angle = 360.0 - angle;
+    }
+    return (uint32_t)round(angle);
+}
+
+/**
+ * get_salvo_target_list - Extra targets of a Salvo shot
+ * @angle: Degrees to either side of the shot
+ * @ranges: Min and max range of the weapon, the iterator itself keeps to the max
+ * @target_count: How many extra targets at most
+ * @output: Receives the indices of the figures
+ *
+ * Also used by the upgraded Marksman (unit 1223). Takes living enemies like
+ * vanilla 0x2dfdd0, without its two bugs: it picked enemies outside of the arc
+ * when the arc crosses direction 0, and it divided by zero when an enemy stands
+ * on the tile of the shooter, as the figure of a tower can.
+ *
+ * target->position can't be used for a figure. Only an order of the player
+ * fills it in, the battle AI leaves 0,0.
+ *
+ * Return: 1 if there is any, otherwise 0. The caller tests the whole EAX, so
+ * this is uint32_t instead of bool.
+ */
+uint32_t __thiscall get_salvo_target_list (SF_CGdFigureJobs *_this, SF_CGdTargetData *source, SF_CGdTargetData *target,
+                                           uint32_t angle, uint16_t *ranges, uint32_t target_count,
+                                           ushort_list_node *output)
 {
     CGdFigureIterator iter;
     uint16_t next_figure = 0;
-    SF_Coord source_pos = _this->CGdFigure->figures[source->entity_index].position;
-    SF_Coord target_pos = target->position;
-    //   log_info("Salvo source_pos X: %d, Y: %d ", source_pos.X, source_pos.Y);
-    //   log_info("Salvo target_pos X: %d, Y: %d ", target_pos.X, target_pos.Y);
-
-    uint32_t distance = toolboxAPI.getDistance(&source_pos, &target_pos);
-
-    uint32_t radius =  (uint32_t)round((distance << 10) * tan((angle*M_PI_2)/180)) >> 10;
-    //   log_info("Salvo distance %d, radius %d, angle %d", distance, radius, angle);
     uint16_t min_range = ranges[0];
     uint16_t max_range = ranges[1];
-    //   log_info("Salvo min range %d, max range %d", min_range, max_range);
+    SF_Coord source_pos = _this->CGdFigure->figures[source->entity_index].position;
+    SF_Coord target_pos = target->position;
+
+    if (target->entity_type == 1)
+    {
+        target_pos = _this->CGdFigure->figures[target->entity_index].position;
+    }
+    else if (target->entity_type == 2)
+    {
+        target_pos = _this->CGdBuilding->buildings[target->entity_index].position;
+    }
 
     output->data = output->first;
     iteratorAPI.figureIteratorInit(&iter, 0, 0, 0x3ff, 0x3ff);
     iteratorAPI.figureIteratorSetPointers(&iter, _this->CGdFigure, _this->AutoClass22, _this->CGdWorld);
-    iteratorAPI.iteratorSetArea(&iter, &target_pos, radius);
+    iteratorAPI.iteratorSetArea(&iter, &source_pos, max_range);
     next_figure = iteratorAPI.getNextFigure(&iter);
     while ((next_figure != 0) && (target_count != 0))
     {
-        SF_Coord secondary_pos = _this->CGdFigure->figures[next_figure].position;
-        distance = toolboxAPI.getDistance(&source_pos, &secondary_pos);
-        if ((distance > min_range) && (distance < max_range))
+        GdFigure *figure = &_this->CGdFigure->figures[next_figure];
+        SF_Coord figure_pos = figure->position;
+        bool is_main_target = ((target->entity_type == 1) && (target->entity_index == next_figure));
+
+        if ((!is_main_target) &&
+            (figure->owner != (uint16_t)(-1)) &&
+            ((figure->flags & (IS_DEAD | RESESRVED_ONLY)) == 0) &&
+            (toolboxAPI.getDistance(&source_pos, &figure_pos) >= min_range) &&
+            (get_angle_between(source_pos, target_pos, figure_pos) <= angle) &&
+            (toolboxAPI.figuresCheckHostile(_this->CGdFigureToolBox, source->entity_index, next_figure)))
         {
-            if (toolboxAPI.figuresCheckHostile(_this->CGdFigureToolBox, source->entity_index, next_figure))
-            {
-                add_item(output, &next_figure);
-                target_count--;
-            }
+            add_item(output, &next_figure);
+            target_count--;
         }
         next_figure = iteratorAPI.getNextFigure(&iter);
     }
     iteratorAPI.disposeFigureIterator(&iter);
-    return (((uint32_t)output->data - (uint32_t)output->first) != 0);
+    return (output->data != output->first);
 }
 
 uint16_t __thiscall get_figure_statistic_max_hp(SF_CGdFigure *_this, uint16_t figure_id)
