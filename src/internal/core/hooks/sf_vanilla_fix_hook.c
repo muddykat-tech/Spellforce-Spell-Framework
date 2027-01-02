@@ -543,7 +543,8 @@ uint8_t __thiscall getEffectiveRace(SF_CGdFigure *_this, uint16_t figure_id)
  * duration and hasSpellOnIt keeps the AI from re-casting while it runs; once
  * everyone is healthy the aura is torn down and the re-cast cannot happen
  * because the AI aggregate gate sees figures_missing_hp == 0 - no loop.
- * Width: only line 103 is conditional. Every other aura-tagged and
+ * Width: only the healing-aura lines 103 (AuraHealing) and 107
+ * (AuraRegeneration) are conditional. Every other aura-tagged and
  * siege-aura-tagged line keeps the vanilla cleanup semantics 1:1 (hostile
  * auras, siege auras, allied auras are still ended when the battle ends with
  * no enemies). Untagged lines are never collected (vanilla parity).
@@ -569,10 +570,12 @@ static uint8_t battlemode_spell_ends(uint16_t spell_line, uint8_t aura_tagged,
                                      uint8_t siege_tagged, uint16_t enemy_count,
                                      uint32_t allies_missing_hp)
 {
-    if (spell_line == kGdSpellLineAuraHealing)
+    if ((spell_line == kGdSpellLineAuraHealing) ||
+        (spell_line == kGdSpellLineAuraRegeneration))
     {
-        /* Conditional teardown: end only when the battle is over AND no
-         * ally is missing HP; with wounded allies the aura keeps ticking. */
+        /* Conditional teardown: end both healing-aura lines only when the
+         * battle is over AND no ally is missing HP; with wounded allies the
+         * aura keeps ticking. */
         return (uint8_t)((enemy_count == 0) && (allies_missing_hp == 0u));
     }
     return (uint8_t)((aura_tagged != 0) || (siege_tagged != 0));
@@ -594,11 +597,11 @@ void __thiscall figureTurnOffBattleMode(SF_CGdBattleDevelopment *_this)
             uint16_t spell_index = toolboxAPI.getSpellIndexFromDLL(_this->battleData.CGdDoubleLinkList, i);
             uint16_t spell_line = spellAPI.getSpellLine(_this->battleData.CGdSpell, spell_index);
             /* Deliberate divergence from vanilla: the gate tears the
-             * AuraHealing wrapper line 103 down ONLY when no
-             * enemies remain AND no ally is missing HP (post-battle with wounded
-             * allies keeps the aura ticking); every other aura/siege-aura line
-             * keeps the vanilla cleanup semantics. Details -
-             * battlemode_spell_ends() above. */
+             * healing-aura lines (AuraHealing, AuraRegeneration) down ONLY
+             * when no enemies remain AND no ally is missing HP (post-battle
+             * with wounded allies keeps the aura ticking); every other
+             * aura/siege-aura line keeps the vanilla cleanup semantics.
+             * Details - battlemode_spell_ends() above. */
             if ((battlemode_spell_ends(spell_line,
                                        spellAPI.hasSpellTag(spell_line, SpellTag::AURA_SPELL),
                                        spellAPI.hasSpellTag(spell_line, SpellTag::SIEGE_AURA_SPELL),
