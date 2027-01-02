@@ -136,6 +136,7 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
                 return FALSE;
             }
 
+            OutputDebugStringA("[SFSF][Proton build] Version accepted; opening diagnostic log");
             // Truncate any log from a previous run before the first log_info lands.
             FILE *file = fopen("sfsf.log", "w");
             if (file != NULL)
@@ -149,7 +150,9 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call,
 
             log_debug(DEBUG_INFO, "Loading Configs, Log Level is %s", debug_level_to_string(global_debug_level));
 
+            OutputDebugStringA("[SFSF][Proton build] Starting framework initialization");
             initialize_framework();
+            OutputDebugStringA("[SFSF][Proton build] Starting game hook initialization");
             initialize_beta_hooks();
             OutputDebugStringA("[SFSF] |======================| Injection Complete |======================|");
             break;
