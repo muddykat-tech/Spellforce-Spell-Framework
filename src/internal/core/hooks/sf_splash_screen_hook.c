@@ -755,7 +755,7 @@ static int sc_show_continue_button(void)
     SF_Font *label_font = uiAPI.getFont(fonts, LABEL_FONT_INDEX);
     CMnuLabel *btn_label0 = sc_button->CMnuButton_data.internal_labels[0];
     uiAPI.menuLabelSetFont(btn_label0, label_font);
-    uiAPI.updateLabelText(btn_label0, "Click to continue");
+    uiAPI.updateLabelText(btn_label0, "Click here to continue");
     uiAPI.setLabelColour(btn_label0, LABEL_COLOR_R, LABEL_COLOR_G, LABEL_COLOR_B, '\0');
     uiAPI.setLabelColour(btn_label0, LABEL_COLOR_R, LABEL_COLOR_G, LABEL_COLOR_B, '\x01');
     return 1;
