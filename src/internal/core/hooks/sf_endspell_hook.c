@@ -60,6 +60,14 @@ void __thiscall sf_figure_end_spells_hook(SF_CGdFigureToolbox *_this, uint16_t f
                     tryClearCheckSpellsBeforeJob(_this->CGdSpell, spell_index, figure_id);
                     spellAPI.figClrChkSplBfrChkBattle(_this->CGdSpell, spell_index, figure_id);
                 }
+                if (spell_line == kGdSpellLineDecayArea)
+                {
+                    SF_CGdResourceSpell spell_data;
+                    spellAPI.getResourceSpellData(_this->CGdResource, &spell_data,
+                                                  _this->CGdSpell->active_spell_list[spell_index].spell_id);
+                    figureAPI.addBonusMultToStatistic(_this->CGdFigure, ARMOR, figure_id,
+                                                      (int8_t)spell_data.params[1]);
+                }
             }
         }
         if ((toolboxAPI.hasSpellOnIt(_this, figure_id, spell_line)) &&

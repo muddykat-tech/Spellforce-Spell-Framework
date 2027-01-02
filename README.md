@@ -140,7 +140,7 @@ SFSF can register custom campaigns from JSON files. Place one `.json` file per c
 | `starterkit` | No | `.des` filename relative to `figure_template\starterkit\`. Replaces the whole skill-derived `SK_<skill><subskill>.des` name, so the kit no longer varies with the player's chosen skills. Leave unset to keep vanilla behaviour. Max 127 characters. |
 | `campaign_name_id` | No | Text ID used for the campaign name in the save header. Defaults to the Order campaign's string. |
 | `avatar_type` | No | Identifies the campaign's saves. Must be in the range 8-23. Defaults to `8 + campaign index`. |
-| `intro_video` | No | Reserved. **Not implemented yet** and currently ignored. |
+| `intro_video` | No | Bare video name only - no paths and no `.bik` extension; the intro plays from `videos\<name>.bik` at new campaign start. The file must exist on disk in the game's `videos\` directory (pak archives are not used for videos). An empty field, a missing file, or a name containing path separators (`\` `/` `:`) or `..` falls back to the engine's default intro (the fallback is logged). Max 63 characters. For example `"intro_video": "intro3"` plays `videos\intro3.bik`. |
 
 ### Rules
 
@@ -172,6 +172,30 @@ An optional `sfsf\screens.json` maps a map name to a loading screen mesh in `mes
 ```
 
 Keys are matched case-insensitively against the map name with its path and extension stripped. Where the name contains an underscore, only the part **after the first underscore** is matched, following the vanilla naming convention: `000_Greyfell.map` is keyed as `greyfell`, and `P101_Mirraw_Thur.map` as `mirraw_thur`. Values must end in `.msb` and the mesh must exist, otherwise the entry is rejected. A maximum of 128 entries are read.
+
+### Title and Description Text
+
+A value can also be an object that adds a map title and a description, rendered by the engine on top of the loading screen art:
+
+```json
+{
+    "norgate": {
+        "mesh": "ui_mainmenu_bg_loading_norgate.msb",
+        "title_id": 48838,
+        "description_id": 48839,
+        "description_count": 4
+    }
+}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `mesh` | string | Required in the object form. Same rules as the string form. |
+| `title_id` | number | StringID of the map title, drawn dark on the plaque at the top. `0` = no title. |
+| `description_id` | number | Base StringID of the description, drawn gold under the picture. `0` = none. |
+| `description_count` | number | Optional, default `1`. How many consecutive StringIDs starting at `description_id` to concatenate (1–16). |
+
+The text lives in the `Strings` chunk of `gamedata.cff` — add entries with SFCFF and put the new `gamedata.cff` into the game's `data\` folder. Each record holds at most 512 bytes; use one record per paragraph and join paragraphs with blank lines by incrementing the ID (`description_count`). Records must exist for every language the game build uses — a missing record is logged as a warning and its label is skipped. Legacy string entries keep working unchanged and are the right choice when the text is baked into the texture.
 
 ---
 

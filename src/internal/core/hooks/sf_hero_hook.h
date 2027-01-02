@@ -100,3 +100,25 @@ typedef void (__stdcall *dispose_UpdatesVector_ptr)(void *_this, uint32_t size);
 void __thiscall createHeroFromRuneHook(AutoClass6 *_this, uint32_t player_id, uint16_t hero_slot, uint16_t container_id,
                                        uint16_t rune_item_id, uint32_t no_notify);
 void init_hero_functions();
+
+/**
+ * @brief Resolves the engine callees and globals used by the voice selectors.
+ */
+void init_hero_voice_functions();
+
+/**
+ * @brief Registers mod hero voice sets in the engine name map (once per
+ *        process, on the first voice request).
+ */
+void sf_ensure_mod_voice_sets_registered();
+
+/**
+ * @brief Voice set selector, whole re-implementation of vanilla FUN_005c09c0.
+ */
+void *__attribute__((thiscall)) sf_get_voice_set(void *out, const uint32_t *packed_ref);
+
+/**
+ * @brief Class component selector, whole re-implementation of vanilla
+ *        FUN_005c0c70.
+ */
+void *__attribute__((thiscall)) sf_get_figure_class(void *out, const uint32_t *packed_ref);

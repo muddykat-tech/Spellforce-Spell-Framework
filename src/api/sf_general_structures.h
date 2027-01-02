@@ -1107,7 +1107,7 @@ typedef struct __attribute__((packed))
     uint8_t unknown3[29];
     uint8_t alliance;
     uint8_t hq_updrade_level[2];
-    uint_list_node monument_list;
+    ushort_list_node monument_list;
     void *building_list;
     uint32_t unknown5[7];
     uint32_t runepower_current;
@@ -1312,12 +1312,24 @@ typedef struct __attribute__((packed))
     uint8_t unknown_data2[0xcc];
 } CUiOption;
 
+/** Label-specific block behind CMnuBase+CMnuVisControl (absolute 0x2A8). */
+typedef struct __attribute__((packed))
+{
+    uint8_t  unknown_0x000[0x1C];        /* unmapped gap */
+    SF_Font *field7_0x1c;                /* font slot saved by the label constructor */
+    uint8_t  unknown_0x020[0x1C];        /* unmapped gap */
+    uint16_t label_state_flags;          /* label+0x2E4: bit 0x4 = word-wrap by label width */
+    uint8_t  unknown_0x03E[0x2];         /* unmapped gap */
+    uint8_t  field16_0x40[4];            /* start of the embedded text object */
+    uint8_t  unknown_0x044[0x7C];        /* unmapped gap */
+} CMnuLabel_data;
+
 struct __attribute__((packed)) CMnuLabel
 {
     uint32_t vftablePTR;
     CMnuBase_data CMnuBase_data;
     uint8_t CMnuVisControl_data[0x9C];
-    uint8_t CMnuLabel_data[0xc0];
+    CMnuLabel_data CMnuLabel_data;
 };
 
 typedef struct __attribute__((packed))
@@ -1331,7 +1343,9 @@ typedef struct __attribute__((packed))
 {
     uint8_t padding_start[0x13];
     uint32_t button_ptr;
-    uint8_t padding_end[0x119];
+    uint8_t padding_mid[0x95];        /* 0x17..0xAB */
+    CMnuLabel *internal_labels[2];    /* 0xAC: caption labels created by the button init */
+    uint8_t padding_end[0x7C];        /* 0xB4..0x12F */
 } CMnuButton_data;
 
 typedef struct __attribute__((packed))
@@ -1575,7 +1589,10 @@ typedef struct __attribute__((packed))
     uint8_t unknwn_data[0x78];
     CGdControllerClient *controllerClient;
     SF_CGdMain *CGdMain;
-    uint8_t unknwn_data2[0xa4];
+    uint8_t padding_net[0x0c];    /* 0x80..0x8B */
+    void *CNetMain;               /* 0x8C: net client pointer; raw = data + 4 (vftable), i.e. +0x90 */
+    uint32_t session_state;       /* 0x90: session state machine, 5 = paused; raw = +0x94 */
+    uint8_t unknwn_data3[0x90];   /* 0x94..0x123 */
 } CAppSession_data;
 
 typedef struct __attribute__((packed))
@@ -1585,13 +1602,21 @@ typedef struct __attribute__((packed))
 } CAppSession;
 
 
+/** Screen-specific block behind CMnuBase+CMnuVisControl+CMnuContainer (absolute 0x340). */
+typedef struct __attribute__((packed))
+{
+    uint8_t  unknown_0x000[0x428];        /* unmapped gap */
+    float    design_width;                /* vfunction12 scale divisor, 800.0f at runtime; label rects use the separate 1024-unit UI space */
+    uint8_t  unknown_0x42C[0x4C8 - 0x42C]; /* unmapped gap */
+} CMnuScreen_data;
+
 typedef struct __attribute__((packed))
 {
     uint32_t vftable_ptr;
     CMnuBase_data CMnuBase_data;
     uint8_t CMnuVisControl_data[0x9c];
     uint8_t CMnuContainer_data[0x98];
-    uint8_t CMnuScreen_data[0x4c8];
+    CMnuScreen_data CMnuScreen_data;
 } CMnuScreen;
 
 typedef struct __attribute__((packed))
@@ -1601,7 +1626,10 @@ typedef struct __attribute__((packed))
     void *Unknown2;
     uint32_t Callback0[3];
     uint32_t Callback2[3];
-    void *Unknown3;
+    void *intro_video_ptr;    /**< Current campaign intro video (CUiVideo*):
+                                   written by PlayCampaignIntroVideo and the SFSF
+                                   custom intro helper, read and cleared by
+                                   OnIntroVideoFinished. Raw 0x28 (data+0x24). */
     SF_CUiVideoSequence *CUiVideoSequence_ptr;
     SF_CUiVideo *CUiVideo_ptr;
     void *CMnuMain;

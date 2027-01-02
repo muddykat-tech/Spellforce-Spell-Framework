@@ -109,6 +109,14 @@ void initialize_hero_module()
             continue;
         }
 
+        if (hero.voice_rejected != 0)
+        {
+            report_mod_error(g_hero_mod, "Hero [%s]: invalid \"voice\" value",
+                             findFileData.cFileName);
+            skipped++;
+            continue;
+        }
+
         uint8_t gear_count = accept_hero_gear(&hero, findFileData.cFileName);
         if (gear_count == 0)
         {
@@ -118,7 +126,8 @@ void initialize_hero_module()
                                findFileData.cFileName);
         }
 
-        registerHeroGearFromSource(hero.creo_id, hero.gear, gear_count, findFileData.cFileName);
+        registerHeroGearFromSource(hero.creo_id, hero.gear, gear_count, hero.voice,
+                                   findFileData.cFileName);
         loaded++;
     } while (FindNextFile(hFind, &findFileData) != 0);
 

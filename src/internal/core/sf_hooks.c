@@ -744,6 +744,40 @@ static void initialize_hero_hook()
     ASI::EndRewrite(hero_mreg2);
 }
 
+static void initialize_hero_voice_hook()
+{
+    // voice_set selector call-sites (vanilla FUN_005c09c0):
+    // ctor CAppSoundMsg_EventItem 0x5C0750 and CAppSoundMsg_EventLifeform 0x5C0820
+    ASI::MemoryRegion voice_set_mreg (ASI::AddrOf(0x1C0750), 5);
+    ASI::BeginRewrite(voice_set_mreg);
+    *(unsigned char *)(ASI::AddrOf(0x1C0750)) = 0xE8;  // CALL instruction
+    *(int *)(ASI::AddrOf(0x1C0751)) = (int)(&sf_get_voice_set) - ASI::AddrOf(0x1C0755);
+    ASI::EndRewrite(voice_set_mreg);
+
+    ASI::MemoryRegion voice_set_mreg2 (ASI::AddrOf(0x1C0820), 5);
+    ASI::BeginRewrite(voice_set_mreg2);
+    *(unsigned char *)(ASI::AddrOf(0x1C0820)) = 0xE8;  // CALL instruction
+    *(int *)(ASI::AddrOf(0x1C0821)) = (int)(&sf_get_voice_set) - ASI::AddrOf(0x1C0825);
+    ASI::EndRewrite(voice_set_mreg2);
+
+    // class component selector call-sites (vanilla FUN_005c0C70):
+    // ctor CAppSoundMsg_EventItem 0x5C0768 and CAppSoundMsg_EventLifeform 0x5C0838
+    ASI::MemoryRegion figure_class_mreg (ASI::AddrOf(0x1C0768), 5);
+    ASI::BeginRewrite(figure_class_mreg);
+    *(unsigned char *)(ASI::AddrOf(0x1C0768)) = 0xE8;  // CALL instruction
+    *(int *)(ASI::AddrOf(0x1C0769)) = (int)(&sf_get_figure_class) - ASI::AddrOf(0x1C076D);
+    ASI::EndRewrite(figure_class_mreg);
+
+    ASI::MemoryRegion figure_class_mreg2 (ASI::AddrOf(0x1C0838), 5);
+    ASI::BeginRewrite(figure_class_mreg2);
+    *(unsigned char *)(ASI::AddrOf(0x1C0838)) = 0xE8;  // CALL instruction
+    *(int *)(ASI::AddrOf(0x1C0839)) = (int)(&sf_get_figure_class) - ASI::AddrOf(0x1C083D);
+    ASI::EndRewrite(figure_class_mreg2);
+
+    log_info("sf_hero_voice: voice_set selector hooked at rva 0x1C0750, 0x1C0820");
+    log_info("sf_hero_voice: figure class selector hooked at rva 0x1C0768, 0x1C0838");
+}
+
 static void initialize_spell_buttons_hooks()
 {
 
@@ -952,6 +986,8 @@ void initialize_beta_hooks()
     log_info("Hooking special heroes");
     init_hero_functions();
     initialize_hero_hook();
+    init_hero_voice_functions();
+    initialize_hero_voice_hook();
 
     log_info("Hooking skill up abilities");
     init_lvl_up_functions();
